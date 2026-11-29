@@ -3,10 +3,11 @@ from __future__ import annotations
 import itertools
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 import numpy as np
 from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components
+from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import KDTree
 
 from .stl import sample_indices
@@ -222,20 +223,25 @@ def taper_summary(
     center: np.ndarray,
     axes: ToothAxes,
     min_points: int = 20,
+    max_plane_residual_mm: float = 0.25,
 ) -> dict[str, float]:
     summary: dict[str, float] = {}
     for surface in AXIAL_SURFACES:
         selected = points[labels == surface]
         if len(selected) < min_points:
             continue
-        _, normal = fit_plane(selected)
+        centroid, normal = fit_plane(selected)
+        residual = float(np.median(np.abs((selected - centroid) @ normal)))
+        summary[f"{surface.value}_plane_residual_mm"] = residual
+        summary[f"{surface.value}_points"] = len(selected)
+        if residual > max_plane_residual_mm:
+            continue
         radial = selected.mean(axis=0) - center
         radial = radial - axes.incisal * np.dot(radial, axes.incisal)
         if np.dot(normal, radial) < 0:
             normal = -normal
         taper = np.degrees(np.arcsin(np.clip(-np.dot(normal, axes.incisal), -1.0, 1.0)))
         summary[f"{surface.value}_taper_deg"] = float(taper)
-        summary[f"{surface.value}_points"] = len(selected)
     pairs = {
         "labial_lingual": (Surface.LABIAL, Surface.LINGUAL),
         "mesial_distal": (Surface.MESIAL, Surface.DISTAL),
@@ -248,50 +254,355 @@ def taper_summary(
     return summary
 
 
-def finish_line_summary(
+def adjacent_face_pairs(faces: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    edges = np.stack((faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]), axis=1).reshape(-1, 2)
+    edges = np.sort(edges, axis=1)
+    owners = np.repeat(np.arange(len(faces)), 3)
+    keys = edges[:, 0].astype(np.int64) * (int(faces.max()) + 1) + edges[:, 1]
+    order = np.argsort(keys, kind="stable")
+    ordered = keys[order]
+    starts = np.flatnonzero(np.r_[True, ordered[1:] != ordered[:-1]])
+    counts = np.diff(np.r_[starts, len(ordered)])
+    paired = starts[counts == 2]
+    return edges[order][paired], owners[order][paired], owners[order][paired + 1]
+
+
+def boundary_edges(faces: np.ndarray, prepared_face_mask: np.ndarray) -> np.ndarray:
+    shared, first, second = adjacent_face_pairs(faces)
+    return shared[prepared_face_mask[first] != prepared_face_mask[second]]
+
+
+def geodesic_field(
+    points: np.ndarray,
+    sources: np.ndarray,
+    neighbor_count: int = 10,
+    max_edge_mm: float = 1.5,
+) -> np.ndarray:
+    count = len(points)
+    neighbors = min(neighbor_count, count)
+    distances, indices = KDTree(points).query(points, k=neighbors, workers=-1)
+    rows = np.repeat(np.arange(count), neighbors)
+    columns = np.asarray(indices).reshape(count, neighbors).ravel()
+    lengths = np.asarray(distances).reshape(count, neighbors).ravel()
+    valid = (lengths > 0) & (lengths <= max_edge_mm)
+    graph = coo_matrix(
+        (lengths[valid], (rows[valid], columns[valid])),
+        shape=(count, count),
+    ).tocsr()
+    return dijkstra(graph, directed=False, indices=np.asarray(sources), min_only=True)
+
+
+def _bin_median(values: np.ndarray, bins: np.ndarray, count: int) -> tuple[np.ndarray, np.ndarray]:
+    medians = np.full(count, np.nan)
+    sizes = np.bincount(bins, minlength=count)
+    for index in range(count):
+        selected = values[bins == index]
+        if selected.size:
+            medians[index] = float(np.median(selected))
+    return medians, sizes
+
+
+def _circular_gap_deg(covered: np.ndarray) -> float:
+    if covered.all():
+        return 0.0
+    if not covered.any():
+        return 360.0
+    doubled = np.concatenate((covered, covered))
+    longest = 0
+    current = 0
+    for flag in doubled:
+        current = 0 if flag else current + 1
+        longest = max(longest, current)
+    return 360.0 * min(longest, len(covered)) / len(covered)
+
+
+def _circular_smooth(values: np.ndarray, window: int) -> np.ndarray:
+    total = len(values)
+    padded = np.concatenate((values[-window:], values, values[:window]))
+    kernel = np.ones(window) / window
+    return np.convolve(padded, kernel, mode="same")[window : window + total]
+
+
+def _fill_bins(values: np.ndarray, covered: np.ndarray) -> np.ndarray:
+    if covered.all():
+        return values.copy()
+    indices = np.arange(len(values))
+    filled = values.copy()
+    filled[~covered] = np.interp(
+        indices[~covered],
+        np.concatenate(
+            (
+                indices[covered] - len(values),
+                indices[covered],
+                indices[covered] + len(values),
+            )
+        ),
+        np.tile(values[covered], 3),
+    )
+    return filled
+
+
+def _robust_scale(values: np.ndarray) -> float:
+    if values.size == 0:
+        return 0.0
+    return float(1.4826 * np.median(np.abs(values)))
+
+
+def separation_threshold(values: np.ndarray, iterations: int = 30) -> float:
+    low, high = np.quantile(values, [0.1, 0.9])
+    for _ in range(iterations):
+        boundary = (low + high) / 2
+        lower = values[values <= boundary]
+        upper = values[values > boundary]
+        if lower.size == 0 or upper.size == 0:
+            break
+        new_low, new_high = float(lower.mean()), float(upper.mean())
+        if abs(new_low - low) < 1e-4 and abs(new_high - high) < 1e-4:
+            low, high = new_low, new_high
+            break
+        low, high = new_low, new_high
+    return float((low + high) / 2)
+
+
+def _prepared_face_mask(
+    vertices: np.ndarray,
+    faces: np.ndarray,
+    distances: np.ndarray,
+    threshold_mm: float,
+    neighbor_count: int,
+    smooth_iterations: int,
+) -> np.ndarray:
+    count = len(vertices)
+    neighbors = min(neighbor_count, count)
+    _, indices = KDTree(vertices).query(vertices, k=neighbors, workers=-1)
+    indices = np.asarray(indices).reshape(count, neighbors)
+    prepared = (distances >= threshold_mm).astype(np.float64)
+    for _ in range(smooth_iterations):
+        prepared = prepared[indices].mean(axis=1)
+    return prepared[faces].mean(axis=1) >= 0.5
+
+
+def _ring_axis(ring: np.ndarray, axes: ToothAxes) -> np.ndarray:
+    relative = ring - ring.mean(axis=0)
+    height = relative @ axes.incisal
+    horizontal = relative - np.outer(height, axes.incisal)
+    return ring.mean(axis=0) + np.median(horizontal, axis=0)
+
+
+def _cylindrical(
+    points: np.ndarray,
+    origin: np.ndarray,
+    axes: ToothAxes,
+    angular_bins: int,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    relative = points - origin
+    height = relative @ axes.incisal
+    horizontal = relative - np.outer(height, axes.incisal)
+    radius = np.linalg.norm(horizontal, axis=1)
+    angle = np.arctan2(horizontal @ axes.mesial, horizontal @ axes.labial)
+    bins = np.clip(
+        np.floor((angle + np.pi) / (2 * np.pi) * angular_bins).astype(np.int64),
+        0,
+        angular_bins - 1,
+    )
+    return radius, height, bins
+
+
+def _select_ring_fragment(
+    points: np.ndarray,
+    bins: np.ndarray,
+    heights: np.ndarray,
+    cluster_radius_mm: float,
+    min_boundary_points: int,
+) -> tuple[np.ndarray, int]:
+    pairs = KDTree(points).query_pairs(cluster_radius_mm, output_type="ndarray")
+    if pairs.size == 0:
+        return np.arange(len(points)), 1
+    graph = coo_matrix(
+        (np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])),
+        shape=(len(points), len(points)),
+    )
+    _, components = connected_components(graph, directed=False)
+    sizes = np.bincount(components)
+    candidates = np.flatnonzero(sizes >= min_boundary_points)
+    if candidates.size == 0:
+        candidates = np.array([int(np.argmax(sizes))])
+    best_index = int(candidates[0])
+    best_score = -1.0
+    for index in candidates:
+        members = components == index
+        coverage = float(np.unique(bins[members]).size)
+        spread = float(np.quantile(heights[members], 0.9) - np.quantile(heights[members], 0.1))
+        score = coverage / (1.0 + spread)
+        if score > best_score:
+            best_score = score
+            best_index = int(index)
+    return np.flatnonzero(components == best_index), int(np.count_nonzero(candidates.size))
+
+
+def finish_line_ring(
+    vertices: np.ndarray,
+    faces: np.ndarray,
+    distances: np.ndarray,
+    axes: ToothAxes,
+    prepared_threshold_mm: float | None = 0.3,
+    angular_bins: int = 72,
+    min_bin_points: int = 1,
+    neighbor_count: int = 8,
+    smooth_iterations: int = 3,
+    ramp_fraction: float = 0.9,
+    ramp_start_mm: float = 0.2,
+    merge_radius_mm: float = 2.5,
+    peak_min_mm: float = 0.5,
+    smooth_window: int = 5,
+    min_boundary_points: int = 30,
+    cluster_radius_mm: float = 1.0,
+    max_edge_mm: float = 1.5,
+) -> dict[str, Any]:
+    if len(faces) == 0:
+        return {}
+    threshold = (
+        separation_threshold(distances)
+        if prepared_threshold_mm is None
+        else float(prepared_threshold_mm)
+    )
+    prepared_faces = _prepared_face_mask(
+        vertices, faces, distances, threshold, neighbor_count, smooth_iterations
+    )
+    crossing = boundary_edges(faces, prepared_faces)
+    if crossing.size == 0:
+        return {}
+    boundary = np.unique(crossing)
+    if boundary.size < min_boundary_points:
+        return {}
+
+    ring = vertices[boundary]
+    origin = _ring_axis(ring, axes)
+    _, heights, bins = _cylindrical(ring, origin, axes, angular_bins)
+    selected, fragments = _select_ring_fragment(
+        ring, bins, heights, cluster_radius_mm, min_boundary_points
+    )
+    if selected.size < min_boundary_points:
+        return {}
+
+    boundary = boundary[selected]
+    ring = vertices[boundary]
+    origin = _ring_axis(ring, axes)
+    ring_radius, ring_height, ring_bins = _cylindrical(ring, origin, axes, angular_bins)
+    bin_heights, bin_sizes = _bin_median(ring_height, ring_bins, angular_bins)
+    bin_radii, _ = _bin_median(ring_radius, ring_bins, angular_bins)
+    covered = bin_sizes >= min_bin_points
+    if not covered.any():
+        return {}
+
+    continuity = float(covered.sum() / angular_bins)
+    filled_heights = _fill_bins(bin_heights, covered)
+    filled_radii = _fill_bins(bin_radii, covered)
+    window = min(smooth_window, angular_bins)
+    height_waviness = _robust_scale(
+        filled_heights[covered] - _circular_smooth(filled_heights, window)[covered]
+    )
+    radius_waviness = _robust_scale(
+        filled_radii[covered] - _circular_smooth(filled_radii, window)[covered]
+    )
+    height_range = float(
+        np.quantile(filled_heights[covered], 0.9) - np.quantile(filled_heights[covered], 0.1)
+    )
+    ring_radius = float(np.median(filled_radii[covered]))
+
+    outer_faces = _prepared_face_mask(
+        vertices, faces, distances, ramp_start_mm, neighbor_count, smooth_iterations
+    )
+    outer_crossing = boundary_edges(faces, outer_faces)
+    sources = np.array([], dtype=np.int64)
+    if outer_crossing.size:
+        outer_vertices = np.unique(outer_crossing)
+        distance_to_ring = KDTree(ring).query(vertices[outer_vertices])[0]
+        sources = outer_vertices[distance_to_ring <= merge_radius_mm]
+    if sources.size < min_boundary_points:
+        sources = boundary
+
+    geo = geodesic_field(vertices, sources, max_edge_mm=max_edge_mm)
+    _, _, vertex_bins = _cylindrical(vertices, origin, axes, angular_bins)
+    widths: list[float] = []
+    for index in np.flatnonzero(covered):
+        reachable = (vertex_bins == index) & np.isfinite(geo)
+        if int(reachable.sum()) < 5:
+            continue
+        depth = distances[reachable]
+        peak = float(np.quantile(depth, 0.85))
+        if peak < peak_min_mm:
+            continue
+        order = np.argsort(geo[reachable], kind="stable")
+        ordered_depth = depth[order]
+        ordered_geo = geo[reachable][order]
+        hits = np.flatnonzero(ordered_depth >= ramp_fraction * peak)
+        if hits.size:
+            widths.append(float(ordered_geo[hits[0]]))
+
+    kept_edges = crossing[np.isin(crossing[:, 0], boundary) & np.isin(crossing[:, 1], boundary)]
+    metrics: dict[str, Any] = {
+        "continuity": continuity,
+        "covered_bins": int(covered.sum()),
+        "total_bins": int(angular_bins),
+        "fragments": fragments,
+        "max_gap_mm": float(np.radians(_circular_gap_deg(covered)) * ring_radius),
+        "waviness_mm": max(height_waviness, radius_waviness),
+        "height_waviness_mm": height_waviness,
+        "radius_waviness_mm": radius_waviness,
+        "height_range_mm": height_range,
+        "ring_radius_mm": ring_radius,
+        "ring_center_mm": origin,
+        "ring_length_mm": float(
+            np.linalg.norm(vertices[kept_edges[:, 0]] - vertices[kept_edges[:, 1]], axis=1).sum()
+        ),
+        "prepared_threshold_mm": threshold,
+        "boundary_points": int(boundary.size),
+        "width_bins": len(widths),
+    }
+    if widths:
+        width_values = np.asarray(widths)
+        metrics["width_mm"] = float(np.median(width_values))
+        metrics["width_p25_mm"] = float(np.quantile(width_values, 0.25))
+        metrics["width_p75_mm"] = float(np.quantile(width_values, 0.75))
+    return metrics
+
+
+def prepared_surface_summary(
     points: np.ndarray,
     normals: np.ndarray,
     distances: np.ndarray,
-    center: np.ndarray,
-    axes: ToothAxes,
-    threshold_mm: float = 0.35,
-    band_mm: float = 0.6,
-    angular_bins: int = 36,
+    prepared_threshold_mm: float = 0.3,
+    neighbor_count: int = 16,
+    crease_deg: float = 40.0,
+    min_points: int = 100,
 ) -> dict[str, float]:
-    prepared = np.flatnonzero(distances >= threshold_mm)
-    unprepared = np.flatnonzero(distances < threshold_mm / 2)
-    if prepared.size == 0 or unprepared.size == 0:
+    prepared = distances >= prepared_threshold_mm
+    if int(prepared.sum()) < min_points:
         return {}
-    unprepared_tree = KDTree(points[unprepared])
-    near_unprepared = unprepared_tree.query(points[prepared], distance_upper_bound=band_mm)[0]
-    boundary = prepared[near_unprepared <= band_mm]
-    if boundary.size == 0:
-        return {}
-    relative = points - center
-    horizontal = relative - np.outer(relative @ axes.incisal, axes.incisal)
-    angles = np.arctan2(horizontal @ axes.mesial, horizontal @ axes.labial)
-    bins = (
-        np.floor(((angles + np.pi) / (2 * np.pi)) * angular_bins + 0.5).astype(int) % angular_bins
-    )
-    valid_bins = np.unique(bins[np.linalg.norm(horizontal, axis=1) > 1.0])
-    boundary_bins = np.unique(bins[boundary])
-    continuity = len(boundary_bins) / len(valid_bins) if valid_bins.size else 0.0
-    incisal_coordinates = points[boundary] @ axes.incisal
-    width = float(np.quantile(incisal_coordinates, 0.9) - np.quantile(incisal_coordinates, 0.1))
-    boundary_tree = KDTree(points[boundary])
-    neighbor_count = min(3, len(boundary))
-    _, neighbors = boundary_tree.query(points[boundary], k=neighbor_count)
-    if neighbor_count > 1:
-        neighbor_index = neighbors[:, 1]
-        cosine = np.sum(normals[boundary] * normals[boundary][neighbor_index], axis=1)
-        sharpness = float(np.degrees(np.arccos(np.clip(np.median(cosine), -1.0, 1.0))))
-    else:
-        sharpness = 0.0
+    selected = points[prepared]
+    selected_normals = normals[prepared]
+    count = len(selected)
+    neighbors = min(neighbor_count, count)
+    _, indices = KDTree(selected).query(selected, k=neighbors, workers=-1)
+    indices = np.asarray(indices).reshape(count, neighbors)
+    patches = selected[indices]
+    centered = patches - patches.mean(axis=1, keepdims=True)
+    covariance = np.einsum("nki,nkj->nij", centered, centered)
+    _, eigenvectors = np.linalg.eigh(covariance)
+    patch_normals = eigenvectors[:, :, 0]
+    offsets = np.einsum("nki,ni->nk", centered, patch_normals)
+    residuals = np.sqrt(np.mean(offsets**2, axis=1))
+    cosines = np.abs(np.einsum("ni,nki->nk", selected_normals, selected_normals[indices]))
+    cosines[:, 0] = 0.0
+    angles = np.degrees(np.arccos(np.clip(cosines.max(axis=1), 0.0, 1.0)))
     return {
-        "continuity": float(continuity),
-        "width_mm": width,
-        "sharpness_deg": sharpness,
-        "boundary_points": len(boundary),
+        "points": float(count),
+        "roughness_um": float(1000.0 * np.median(residuals)),
+        "residual_p95_um": float(1000.0 * np.quantile(residuals, 0.95)),
+        "crease_fraction": float(np.mean(angles > crease_deg)),
+        "sharpness_deg": float(np.quantile(angles, 0.95)),
+        "sharpness_p99_deg": float(np.quantile(angles, 0.99)),
     }
 
 

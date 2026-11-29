@@ -35,13 +35,15 @@
   "roi": {
     "method": "auto:anterior",
     "center_mm": [
-      -5.251671889035627,
-      -29.69853459622033,
-      4.58604222171551
+      -5.285665094662635,
+      -29.70326106130159,
+      4.579729230320686
     ],
     "radius_mm": 3.5,
-    "faces": 3941,
-    "prepared_cluster_faces": 13025
+    "detail_radius_mm": 6.0,
+    "points": 1938,
+    "prepared_points": 1511,
+    "prepared_cluster_points": 8527
   },
   "axes": {
     "incisal": [
@@ -63,50 +65,75 @@
   "features": {
     "reduction": {
       "incisal": {
-        "count": 53,
-        "median_mm": 2.8674899501614606,
-        "p75_mm": 3.015920375658185,
-        "p95_mm": 3.142795025484545
+        "count": 22,
+        "median_mm": 2.841934398002129,
+        "p75_mm": 3.0046233103212785,
+        "p95_mm": 3.1261539209877562
       },
       "labial": {
-        "count": 1146,
-        "median_mm": 2.1197223645648733,
-        "p75_mm": 2.682265575639627,
-        "p95_mm": 2.949686429107397
+        "count": 575,
+        "median_mm": 2.132329090495388,
+        "p75_mm": 2.6888637643200286,
+        "p95_mm": 2.9665355444316623
       },
       "lingual": {
-        "count": 1063,
-        "median_mm": 0.24328921066881762,
-        "p75_mm": 0.3489285026667276,
-        "p95_mm": 0.6080511540841511
+        "count": 173,
+        "median_mm": 0.40364909804500176,
+        "p75_mm": 0.5524849398896096,
+        "p95_mm": 0.7261688662343202
       },
       "mesial": {
-        "count": 668,
-        "median_mm": 1.2663409122114997,
-        "p75_mm": 1.6236396959756103,
-        "p95_mm": 2.0389720637545334
+        "count": 277,
+        "median_mm": 1.3976532816307654,
+        "p75_mm": 1.7327681581996803,
+        "p95_mm": 2.0658811524696143
       },
       "distal": {
-        "count": 1011,
-        "median_mm": 1.6701257697084764,
-        "p75_mm": 2.0362234334444245,
-        "p95_mm": 2.3788463012991268
+        "count": 464,
+        "median_mm": 1.752087949650886,
+        "p75_mm": 2.06598805159537,
+        "p95_mm": 2.4210614270443034
       }
     },
     "taper": {
-      "lingual_taper_deg": 30.03177494163215,
-      "lingual_points": 3575,
-      "mesial_taper_deg": 2.018952503115165,
-      "mesial_points": 2879,
-      "distal_taper_deg": 19.60975892484894,
-      "distal_points": 4107,
-      "mesial_distal_convergence_deg": 21.628711427964106
+      "lingual_plane_residual_mm": 0.7178225733553592,
+      "lingual_points": 900,
+      "mesial_plane_residual_mm": 0.3662607454439285,
+      "mesial_points": 1245,
+      "distal_plane_residual_mm": 0.42704468838958054,
+      "distal_points": 1400
     },
     "finish_line": {
-      "continuity": 0.4,
-      "width_mm": 0.6837063177742446,
-      "sharpness_deg": 3.749606204289812,
-      "boundary_points": 279
+      "continuity": 0.9583333333333334,
+      "covered_bins": 69,
+      "total_bins": 72,
+      "fragments": 1,
+      "max_gap_mm": 0.20718460641564634,
+      "waviness_mm": 0.20737857947366625,
+      "height_waviness_mm": 0.06377732258011659,
+      "radius_waviness_mm": 0.20737857947366625,
+      "height_range_mm": 2.2627088577641534,
+      "ring_radius_mm": 2.374160705539123,
+      "ring_center_mm": [
+        -5.755564846889592,
+        -27.115702205065325,
+        3.7038738258853026
+      ],
+      "ring_length_mm": 36.908539416125336,
+      "prepared_threshold_mm": 0.3,
+      "boundary_points": 186,
+      "width_bins": 59,
+      "width_mm": 1.0938122270468273,
+      "width_p25_mm": 0.760030541100509,
+      "width_p75_mm": 2.2464439712559425
+    },
+    "prepared_surface": {
+      "points": 5673.0,
+      "roughness_um": 9.797128466030442,
+      "residual_p95_um": 19.404097280922137,
+      "crease_fraction": 0.0,
+      "sharpness_deg": 6.444464412040004,
+      "sharpness_p99_deg": 9.801043386042227
     }
   },
   "scoring": {
@@ -116,6 +143,7 @@
         "label": "Chuan bi mau ham",
         "weight": 0.5,
         "status": "khong_danh_gia_duoc",
+        "points": 0.0,
         "value": "manual",
         "reason": "Requires visual check of plaster cleanup, contact points and gingival margins."
       },
@@ -124,7 +152,8 @@
         "label": "Mai ha thap ria can",
         "weight": 1.5,
         "status": "kem",
-        "value": "2.87 mm",
+        "points": 0.0,
+        "value": "2.84 mm",
         "reason": "Target 2.0 mm; good (1.75, 2.25), average (1.5, 2.5)."
       },
       {
@@ -132,45 +161,53 @@
         "label": "Mai mat ngoai",
         "weight": 2.0,
         "status": "kem",
-        "value": "reduction=2.1197223645648733, taper=None",
-        "reason": "Worst grade of labial reduction and labial taper."
+        "points": 0.0,
+        "value": "reduction=2.13 mm, taper=none",
+        "reason": "Worst grade of labial reduction and absolute labial taper."
       },
       {
         "key": "lingual_surface",
         "label": "Mai mat trong",
         "weight": 1.5,
         "status": "kem",
-        "value": "reduction=0.24328921066881762, taper=30.03177494163215",
-        "reason": "Worst grade of lingual reduction and lingual taper."
+        "points": 0.0,
+        "value": "reduction=0.40 mm, taper=none",
+        "reason": "Worst grade of lingual reduction and absolute lingual taper."
       },
       {
         "key": "proximal_surface",
         "label": "Mai mot ben",
         "weight": 1.5,
-        "status": "kem",
-        "value": "mesial=(1.2663409122114997, 2.018952503115165), distal=(1.6701257697084764, 19.60975892484894)",
+        "status": "trung_binh",
+        "points": 0.75,
+        "value": "mesial=(1.40 mm, none), distal=(1.75 mm, none)",
         "reason": "Worst grade of mesial and distal reduction and taper."
       },
       {
         "key": "finish_line",
         "label": "Duong hoan tat",
         "weight": 2.0,
-        "status": "kem",
-        "value": "continuity=0.4, width=0.6837063177742446",
-        "reason": "Proxy metrics; confirm definition of finish-line width with a prosthodontist."
+        "status": "tot",
+        "points": 2.0,
+        "value": "continuity=0.96, width=1.09 mm, waviness=0.21 mm, gap=0.21 mm",
+        "reason": "Ring extraction around the insertion axis: continuity, chamfer width and waviness."
       },
       {
         "key": "prepared_surface",
         "label": "Be mat cui rang",
-        "weight": 0.5,
-        "status": "khong_danh_gia_duoc",
-        "value": "manual",
-        "reason": "Surface smoothness and rounded line angles need expert visual confirmation."
+        "weight": 1.0,
+        "status": "tot",
+        "points": 1.0,
+        "value": "roughness=9.8 um, residual_p95=19.4 um, crease=0.0000, sharpness=6.4 deg",
+        "reason": "Smoothness, ledge (khac) and line-angle roundness of the prepared stump."
       }
     ],
-    "score": 0.0,
-    "evaluated_weight": 8.5,
-    "total_weight": 9.5,
-    "normalized_score": 0.0
+    "score": 3.75,
+    "evaluated_weight": 9.5,
+    "total_weight": 10.0,
+    "manual_weight": 0.5,
+    "normalized_score": 0.395,
+    "percent": 37.5,
+    "verdict": "kem"
   }
 }

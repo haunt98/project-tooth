@@ -64,7 +64,7 @@ Là mỹ đã chồng 2 cái hình A B đó vào một hình í, cũng đo các 
 - Measure inter-rater agreement with Cohen's kappa or ICC.
 - Report a confusion matrix per rubric item, not only total score.
 - Compare rule-only versus rule plus ML, raw versus registered mesh, and full arch versus cropped tooth.
-- Confirm scoring weights from the original sheet; OCR reads the item scores as 0.5, 1.5, 2, 1.5, 1.5, 2, 0.5, but this needs manual verification.
+- Confirm scoring weights from the original sheet; the sheet scores are 0.5, 1.5, 2, 1.5, 1.5, 2, 1.0 (total 10.0), and every `Trung bình` cell is exactly half of the `Tốt` cell.
 
 ## Implementation
 
@@ -82,7 +82,7 @@ uv sync
 uv run dental-standards --output report.json
 ```
 
-Default inputs are `data/R1-4, B_UpperJaw.stl` and `data/R1-4, A_UpperJaw.stl`. To analyze a different case or override the automatic ROI:
+Default inputs are `data/R1-4, B_UpperJaw.stl` (intact) and `data/R1-4, A_UpperJaw.stl` (prepared). To analyze a different case or override the automatic ROI:
 
 ```bash
 uv run dental-standards \
@@ -91,6 +91,7 @@ uv run dental-standards \
   --roi center \
   --roi-center -6,-31,1.2 \
   --roi-radius-mm 3.5 \
+  --detail-radius-mm 6.0 \
   --incisal-axis 0,0,1 \
   --labial-axis 0,-1,0 \
   --output report.json
@@ -100,29 +101,50 @@ uv run dental-standards \
 
 1. Loads binary STL files without an external mesh library.
 2. Registers B to A with centroid+ICP and PCA+ICP, then keeps the lower-RMSE result.
-3. Builds a nearest-surface distance field from B to A.
-4. Selects the ROI automatically from the anterior prepared cluster, or from a supplied center.
-5. Classifies incisal, labial, lingual, mesial, and distal surfaces using configurable axes.
-6. Computes reduction median/quantiles, axial taper, and finish-line proxy metrics.
-7. Maps geometry to `Tốt / Trung bình / Kém / Không đánh giá được` with provisional weights and writes JSON.
+3. Welds duplicated STL vertices into an indexed mesh, so triangles share vertices and the surface topology is usable.
+4. Builds a nearest-surface distance field from B to A (per vertex) and from A to B (per vertex).
+5. Selects the ROI automatically from the anterior prepared cluster, or from a supplied center.
+6. Classifies incisal, labial, lingual, mesial, and distal surfaces using configurable axes.
+7. Computes reduction median/quantiles on the prepared part of every surface, and taper on the axial walls.
+8. Extracts the finish-line ring from the boundary between prepared and intact material: continuity, chamfer width, waviness, fragments, gaps.
+9. Computes prepared-surface quality on the prepared stump: roughness, ledge/crease density, line-angle sharpness.
+10. Maps every measurement to `Tốt / Trung bình / Kém / Trượt / Không đánh giá được`, converts it to points and writes the report.
 
 ### Main options
 
 | Option | Meaning |
 | --- | --- |
-| `--roi auto|center` | Automatic anterior cluster selection or manual sphere ROI. |
-| `--roi-strategy anterior|largest` | For auto ROI, pick the most labial cluster or the largest cluster. |
-| `--roi-radius-mm` | Radius of the final ROI sphere. |
+| `--roi auto\|center` | Automatic anterior cluster selection or manual sphere ROI. |
+| `--roi-strategy anterior\|largest` | For auto ROI, pick the most labial cluster or the largest cluster. |
+| `--roi-radius-mm` | Radius of the reduction ROI sphere (default `3.5`). |
+| `--detail-radius-mm` | Radius of the sphere used for the finish-line ring and the prepared-surface analysis (default `6.0`); it must contain the whole prepared stump. |
+| `--prepared-threshold-mm` | Reduction depth that counts as "material removed" (default `0.3`). Raise it when the two scans have a systematic offset. |
 | `--roi-min-distance-mm`, `--roi-max-distance-mm` | Distance band used to find prepared faces. |
 | `--roi-cluster-radius-mm` | Radius used to connect prepared faces into clusters. |
 | `--incisal-axis`, `--labial-axis` | Tooth coordinate frame; defaults assume incisal `+Z`, labial `-Y`. |
-| `--sample-points`, `--target-points` | Subsample sizes for ICP and distance queries. |
+| `--sample-points`, `--target-points` | Subsample sizes for ICP. Distance queries always use at least 200k target centroids. |
 | `--icp-iterations`, `--max-correspondence-mm` | Registration controls. |
 | `--no-register` | Skip registration when the STL files are already aligned. |
 
 ### Output
 
-`report.json` contains inputs, registration RMSE, ROI/axes, per-surface features, and scoring criteria. The two manual criteria (`Chuan bi mau ham`, `Be mat cui rang`) remain `khong_danh_gia_duoc` until they are replaced by visual checks or a labeled classifier.
+`report.json` contains inputs, registration, ROI, axes, per-surface features, finish-line metrics, prepared-surface metrics, and the scoring block with points per criterion. The only manual criterion left is `Chuan bi mau ham` (item 1); every other item is computed.
+
+The CLI also prints the score table, so the final result is visible without opening the JSON:
+
+```txt
+   tieu chi                diem trang thai                dat
+ 1 Chuan bi mau ham        0.50 khong_danh_gia_duoc         -
+ 2 Mai ha thap ria can     1.50 kem                      0.00
+ 3 Mai mat ngoai           2.00 kem                      0.00
+ 4 Mai mat trong           1.50 kem                      0.00
+ 5 Mai mot ben             1.50 trung_binh               0.75
+ 6 Duong hoan tat          2.00 tot                      2.00
+ 7 Be mat cui rang         1.00 tot                      1.00
+   TONG                   10.00                          3.75
+score: 3.75 / 10.0 (37.5%), auto-evaluated 9.5, manual 0.5
+verdict: kem
+```
 
 ### Validation
 
@@ -132,11 +154,9 @@ uv run ruff check .
 uv run ty check src
 ```
 
-The current report is a research baseline, not a clinical grade. The taper sign, finish-line proxy, scoring thresholds, and axis defaults must be confirmed with a prosthodontist and calibrated on expert-labeled cases.
-
 ## Explain report
 
-Phần này giải thích file `report.json` được tạo bởi lệnh:
+Phần này giải thích file `report.json` sinh ra bởi:
 
 ```bash
 uv run dental-standards --output report.json
@@ -155,51 +175,43 @@ File JSON gồm 6 nhóm chính: `inputs`, `registration`, `roi`, `axes`, `featur
 
 - `before`: mesh răng nguyên vẹn, dùng làm mốc so sánh.
 - `after`: mesh răng đã mài, cần được đánh giá.
-- Ở đây đúng với README: `B = before`, `A = after`.
+- Đúng với quy ước trong README: `B = before`, `A = after`.
 
 ### 2. `registration`
 
 ```json
 {
   "method": "centroid+icp",
-  "rmse_mm": 0.13386803772395556,
+  "rmse_mm": 0.1339,
   "iterations": 25,
   "translation_mm": [-2.126, 2.613, 0.501]
 }
 ```
 
-- `method`: phương pháp căn chỉnh được chọn. Chương trình thử `centroid+icp` và `pca+icp`, rồi chọn phương án có `rmse_mm` nhỏ hơn.
-- `rotation`: ma trận xoay 3x3 áp dụng cho mesh `before`.
-- `translation_mm`: vector dịch chuyển theo mm sau khi căn chỉnh.
-- `rmse_mm`: sai số căn chỉnh trung bình. `0.134 mm` khá nhỏ, nghĩa là vùng răng không được mài đã khớp tốt giữa A và B.
-- `iterations`: số vòng ICP đã chạy.
-- `source_points`, `target_points`: số điểm được lấy mẫu để căn chỉnh.
-
-Nếu bỏ qua căn chỉnh bằng `--no-register`, metric sẽ không còn tin cậy trừ khi hai file STL vốn đã cùng hệ tọa độ.
+- `method`: chương trình thử `centroid+icp` và `pca+icp`, giữ phương án có `rmse_mm` nhỏ hơn.
+- `rotation`: ma trận xoay 3x3 áp dụng cho `before`.
+- `rmse_mm`: sai số căn chỉnh trung bình. `0.134 mm` là mức chấp nhận được cho scan trong miệng.
+- Nếu `rmse_mm` lớn (xấp xỉ 0.3 mm trở lên), mọi số reduction bên dưới đều không đáng tin.
 
 ### 3. `roi`
 
 ```json
 {
   "method": "auto:anterior",
-  "center_mm": [-5.2517, -29.6985, 4.5860],
+  "center_mm": [-5.2857, -29.7033, 4.5797],
   "radius_mm": 3.5,
-  "faces": 3941,
-  "prepared_cluster_faces": 13025
+  "detail_radius_mm": 6.0,
+  "points": 1938,
+  "prepared_points": 1511,
+  "prepared_cluster_points": 8527
 }
 ```
 
-- `method = auto:anterior`: chương trình tự tìm vùng mài ở phía trước, giả định răng cửa nằm hướng labial.
-- `center_mm`: tâm vùng phân tích sau khi đã căn chỉnh B sang A, đơn vị mm.
-- `radius_mm`: bán kính hình cầu dùng để cắt ROI.
-- `faces`: số mặt trong ROI cuối cùng được dùng để tính toán.
-- `prepared_cluster_faces`: số mặt nghi là vùng đã mài trước khi thu hẹp về bán kính `3.5 mm`.
-
-Nếu tâm tự động không trúng răng cần đo, dùng:
-
-```bash
-uv run dental-standards --roi center --roi-center X,Y,Z --output report.json
-```
+- `center_mm`: tâm vùng phân tích, nằm trên bề mặt răng đã mài (phía labial), không phải tâm trục răng.
+- `radius_mm`: bán kính ROI dùng cho reduction/taper.
+- `detail_radius_mm`: bán kính vùng dùng cho đường hoàn tất và bề mặt cừi răng. Phải đủ lớn để chứa trọn cừi răng.
+- `points` / `prepared_points`: số đỉnh mesh trong ROI và số đỉnh được coi là đã mài.
+- `prepared_cluster_points`: số đỉnh của cụm mài lớn nhất trước khi cắt theo bán kính.
 
 ### 4. `axes`
 
@@ -211,111 +223,199 @@ uv run dental-standards --roi center --roi-center X,Y,Z --output report.json
 }
 ```
 
-- `incisal`: hướng rìa cắn / hướng insertion, mặc định là `+Z`.
-- `labial`: hướng mặt ngoài, mặc định là `-Y`.
-- `mesial`: được suy ra từ hai trục trên, không tự động theo nghĩa FDI.
+- `incisal`: hướng từ cổ răng về rìa cắn, cũng là hướng đặt mão.
+- `labial`: hướng mặt ngoài.
+- `mesial`: suy ra từ hai trục trên, không tự động theo nghĩa FDI.
 
-Ba trục này quyết định việc gán mặt nào vào `incisal`, `labial`, `lingual`, `mesial`, `distal`. Nếu trục sai, các metric reduction và taper sẽ bị gán nhầm mặt.
+Ba trục quyết định việc gán mặt và dấu của taper. Với bộ scan hiện tại, phần lớn normal hướng `-Z`, tức mô hình được scan từ phía mặt nhai; nếu kết quả `incisal`/`lingual` có vẻ ngược, thử `--incisal-axis 0,0,-1`.
 
-### 5. `features`
+### 5. `features.reduction` (mục 2-5 bảng kiểm)
 
-#### 5.1. `reduction`
+Với mỗi mặt, chỉ tính trên phần đã mài:
 
-Với mỗi mặt:
-
-- `count`: số mặt trong ROI thuộc mặt đó.
-- `median_mm`: giá trị chính được dùng để chấm điểm. Đây là khoảng cách nearest-surface từ B tới A.
-- `p75_mm`, `p95_mm`: phân vị để kiểm tra outlier và độ không đồng đều.
+- `count`: số đỉnh thuộc mặt đó và có reduction ≥ `--prepared-threshold-mm`.
+- `median_mm`: giá trị chính dùng để chấm điểm, là khoảng cách nearest-surface từ B tới A.
+- `p75_mm`, `p95_mm`: kiểm tra outlier và độ không đồng đều.
 
 Giá trị hiện tại:
 
 | Mặt | `median_mm` | Ý nghĩa nhanh |
 | --- | ---: | --- |
-| `incisal` | 2.87 mm | Cao hơn mục tiêu khoảng 2 mm trong bảng kiểm. |
-| `labial` | 2.12 mm | Cao hơn khoảng mong đợi 1-1.5 mm. |
-| `lingual` | 0.24 mm | Thấp hơn nhiều so với 1-1.5 mm. |
-| `mesial` | 1.27 mm | Nằm gần khoảng 1-1.5 mm. |
-| `distal` | 1.67 mm | Hơi cao hơn khoảng 1-1.5 mm. |
+| `incisal` | 2.84 mm | Cao hơn mục tiêu khoảng 2 mm. |
+| `labial` | 2.13 mm | Cao hơn khoảng 1-1.5 mm. |
+| `lingual` | 0.40 mm | Thấp hơn nhiều so với 1-1.5 mm. |
+| `mesial` | 1.40 mm | Trong khoảng 1-1.5 mm. |
+| `distal` | 1.75 mm | Hơi cao hơn khoảng 1-1.5 mm. |
 
-Lưu ý: khoảng cách nearest-surface là proxy. Nó bị ảnh hưởng bởi sai số căn chỉnh, nhiễu scan, hình giải phẫu và ROI. Con số này chưa phải kết luận lâm sàng.
+Lưu ý: nearest-surface distance là proxy. Nó cộng dồn sai số căn chỉnh, nhiễu scan và hình giải phẫu.
 
-#### 5.2. `taper`
+### 6. `features.taper` (mục 3-5 bảng kiểm)
 
-- `*_taper_deg`: độ nghiêng của thành so với trục insertion.
-- Giá trị dương: thành hội tụ về phía incisal.
-- Giá trị âm: thành phân kỳ.
-- Mục tiêu trong bảng kiểm: `10-12 độ`.
-- `*_points`: số mặt dùng để fit plane. Nếu quá ít, metric đó bị bỏ qua.
+- `*_taper_deg`: độ nghiêng của thành so với trục insertion, đo bằng mặt phẳng fit trên thành đó.
+- `*_plane_residual_mm`: độ lệch trung bình của đám điểm so với mặt phẳng vừa fit.
+- Nếu `*_plane_residual_mm > 0.25 mm`, thành không còn là mặt phẳng (thành cong, hoặc đám điểm lẫn nhiều hình giải phẫu) nên `*_taper_deg` **không được xuất ra** thay vì xuất một số vô nghĩa.
 - `mesial_distal_convergence_deg`: tổng taper của hai thành mesial và distal.
 
-Giá trị hiện tại:
+Trong report hiện tại, cả ba thành đều bị loại vì residual 0.37-0.72 mm, nên mục 3-5 chỉ còn chấm theo reduction. Đây là điểm cần cải tiến: fit cylinder/đường sinh thay vì fit plane.
 
-| Metric | Giá trị | Diễn giải |
-| --- | ---: | --- |
-| `lingual_taper_deg` | 30.03° | Quá lớn so với 10-12°. |
-| `mesial_taper_deg` | 2.02° | Quá nhỏ. |
-| `distal_taper_deg` | 19.61° | Quá lớn. |
-| `mesial_distal_convergence_deg` | 21.63° | Tổng hai thành, chỉ mang tính tham khảo. |
-| `labial_taper_deg` | không có | Không đủ mặt để fit plane trong ROI hiện tại. |
+### 7. `features.finish_line` (mục 6 bảng kiểm)
 
-#### 5.3. `finish_line`
+Đây là đường mũi tên trắng trong bảng kiểm: đường bao quanh răng, nơi cừi răng đã mài gặp phần răng còn nguyên.
+
+Cách đo:
+
+1. Lấy mesh B đã đăng ký, gắn cờ "đã mài" cho từng mặt tam giác khi reduction ≥ ngưỡng, rồi làm mượt cờ này trên lân cận để bỏ nhiễu lấm tấm.
+2. Biên giữa vùng đã mài và vùng còn nguyên chính là đường hoàn tất; các cạnh biên được nối thành vòng.
+3. Chọn mảnh biên "giống vòng" nhất: phủ nhiều cung nhất mà ít lệch chiều cao nhất.
+4. Chia 72 cung 5° quanh trục răng và đo các chỉ số dưới đây.
+5. Bề rộng được đo bằng khoảng cách **trên bề mặt** (geodesic) từ mép ngoài của đường hoàn tất tới chỗ reduction đạt 90% độ sâu thành, tức là bề rộng của bevel/chamfer.
 
 ```json
 {
-  "continuity": 0.4,
-  "width_mm": 0.6837,
-  "sharpness_deg": 3.7496,
-  "boundary_points": 279
+  "continuity": 0.958,
+  "covered_bins": 69,
+  "total_bins": 72,
+  "fragments": 1,
+  "max_gap_mm": 0.207,
+  "waviness_mm": 0.207,
+  "height_waviness_mm": 0.064,
+  "radius_waviness_mm": 0.207,
+  "height_range_mm": 2.263,
+  "ring_radius_mm": 2.374,
+  "ring_center_mm": [-5.756, -27.116, 3.704],
+  "ring_length_mm": 36.909,
+  "prepared_threshold_mm": 0.3,
+  "boundary_points": 186,
+  "width_bins": 59,
+  "width_mm": 1.094,
+  "width_p25_mm": 0.76,
+  "width_p75_mm": 2.246
 }
 ```
 
-- `continuity = 0.4`: khoảng 40% số góc quanh răng có điểm biên đường hoàn tất.
-- `width_mm = 0.68 mm`: độ dải của vùng biên theo trục incisal. Đây là proxy, chưa chắc bằng độ dày finish line mà giảng viên đo bằng mắt.
-- `sharpness_deg = 3.75°`: góc giữa các normal kề nhau ở vùng biên; càng nhỏ thì vùng biên càng “mượt” theo proxy này.
-- `boundary_points`: số mặt được coi là nằm gần biên giữa vùng đã mài và chưa mài.
+| Khóa | Ý nghĩa |
+| --- | --- |
+| `continuity` | Tỉ lệ chu vi quanh răng có đường hoàn tất. `1.0` là liên tục kín. |
+| `covered_bins` / `total_bins` | Số cung 5° có đường hoàn tất trên tổng số cung. |
+| `fragments` | Số mảnh đường hoàn tất đủ lớn. Nhiều mảnh nghĩa là đường bị đứt. |
+| `max_gap_mm` | Cung thiếu dài nhất, quy ra mm theo bán kính vòng. |
+| `waviness_mm` | Độ gợn của đường, lấy giá trị lớn hơn giữa gợn theo chiều cao và gợn theo bán kính. |
+| `height_range_mm` | Chênh lệch chiều cao giữa các cung; đường hoàn tất lý tưởng nằm gần một mặt phẳng nên số này nhỏ. |
+| `ring_radius_mm`, `ring_center_mm` | Bán kính và tâm trục của vòng, dùng để đối chiếu lại trên MeshLab. |
+| `ring_length_mm` | Tổng chiều dài polyline của vòng. So với `2πr` để biết đường có bị răng cưa không. |
+| `width_mm` | Bề rộng đường hoàn tất, mục tiêu 1-1.5 mm theo bảng kiểm. |
+| `width_p25_mm`, `width_p75_mm` | Phân vị bề rộng, cho biết đường có đều hay không. |
 
-### 6. `scoring`
+Chấm điểm mục 6:
+
+- `trượt`: `boundary_points < 30` hoặc `continuity < 0.5`, tức không phân biệt rõ được đường hoàn tất — đúng cột `Trượt` của bảng kiểm.
+- `tốt`: `continuity ≥ 0.95`, `width` trong 1-1.5 mm, `waviness ≤ 0.35 mm`.
+- `trung bình`: `continuity ≥ 0.75`, `width` trong 0.7-2.0 mm, `waviness ≤ 0.8 mm`.
+- `kém`: còn lại.
+
+Với ca R1-4: đường hoàn tất kín 96% chu vi, 1 mảnh, bề rộng 1.09 mm → `tot`.
+
+### 8. `features.prepared_surface` (mục 7 bảng kiểm)
+
+Đây là phần chấm hình dạng cừi răng đã mài: nhẵn/láng, có khấc hay không, các góc bo có tròn đều không.
+
+Cách đo, chỉ trên các đỉnh của mesh A có reduction ≥ ngưỡng:
+
+1. Với mỗi đỉnh, lấy 16 lân cận gần nhất và fit một mặt phẳng cục bộ.
+2. `roughness_um`: trung vị khoảng lệch của các điểm so với mặt phẳng đó, đổi ra µm. Đây là "nhẵn/láng".
+3. `residual_p95_um`: phân vị 95 của cùng đại lượng, bắt các chỗ lồi lõm cục bộ.
+4. `crease_fraction`: tỉ lệ đỉnh có normal lệch > 40° so với lân cận, tức có gờ gãy/khấc.
+5. `sharpness_deg`: phân vị 95 của góc lệch normal; càng lớn thì góc bo càng sắc, không tròn đều.
+
+```json
+{
+  "points": 5673,
+  "roughness_um": 9.8,
+  "residual_p95_um": 19.4,
+  "crease_fraction": 0.0,
+  "sharpness_deg": 6.4,
+  "sharpness_p99_deg": 9.8
+}
+```
+
+Chấm điểm mục 7:
+
+- `trượt`: `crease_fraction > 0.02` hoặc `residual_p95_um > 400`, tức có khấc rõ, tương ứng cột `Trượt`.
+- `tốt`: roughness ≤ 50 µm, crease ≤ 0.2‰, sharpness ≤ 20°, residual_p95 ≤ 120 µm.
+- `trung bình`: roughness ≤ 120 µm, crease ≤ 1%, sharpness ≤ 35°.
+- `kém`: còn lại.
+
+Với ca R1-4: bề mặt rất nhẵn (9.8 µm), không có khấc, góc bo 6.4° → `tot`.
+
+### 9. `scoring`
 
 Mỗi phần tử trong `criteria` gồm:
 
-- `key`: tên tiêu chí trong code.
-- `label`: tên tiếng Việt không dấu, tương ứng bảng kiểm.
-- `weight`: điểm tối đa của tiêu chí.
-- `status`: một trong `tot`, `trung_binh`, `kem`, `khong_danh_gia_duoc`.
-- `value`: giá trị geometry dùng để chấm.
-- `reason`: ngưỡng hoặc logic đã dùng.
+- `key`, `label`: tên tiêu chí và tên tương ứng bảng kiểm.
+- `weight`: điểm tối đa của tiêu chí, lấy đúng theo cột `Tốt`.
+- `status`: `tot`, `trung_binh`, `kem`, `truot`, `khong_danh_gia_duoc`.
+- `points`: điểm đạt được của tiêu chí.
+- `value`, `reason`: số đo và logic chấm.
 
-Cách tính điểm:
+Cách quy ra điểm, khớp với ba cột `Tốt / Trung bình / Kém` của bảng kiểm:
 
-| `status` | Hệ số |
-| --- | ---: |
-| `tot` | 1.0 |
-| `trung_binh` | 0.5 |
-| `kem` | 0.0 |
-| `khong_danh_gia_duoc` | không tính vào điểm |
+| `status` | Hệ số | Ví dụ mục 3 (2 điểm) |
+| --- | ---: | ---: |
+| `tot` | 1.0 | 2.0 |
+| `trung_binh` | 0.5 | 1.0 |
+| `kem` | 0.0 | 0.0 |
+| `truot` | 0.0 | 0.0 |
+| `khong_danh_gia_duoc` | không tính | — |
+
+Tổng điểm tối đa = 10.0, đúng bằng tổng cột `Tốt` của bảng kiểm: 0.5 + 1.5 + 2 + 1.5 + 1.5 + 2 + 1.
 
 Report hiện tại:
 
 ```json
 {
-  "score": 0.0,
-  "evaluated_weight": 8.5,
-  "total_weight": 9.5,
-  "normalized_score": 0.0
+  "score": 3.75,
+  "evaluated_weight": 9.5,
+  "total_weight": 10.0,
+  "manual_weight": 0.5,
+  "normalized_score": 0.395,
+  "percent": 37.5,
+  "verdict": "kem"
 }
 ```
 
-- `total_weight = 9.5`: tổng điểm đầy đủ theo các trọng số hiện tại.
-- `evaluated_weight = 8.5`: chỉ 8.5 điểm được chấm tự động. Hai tiêu chí `Chuan bi mau ham` và `Be mat cui rang`, mỗi tiêu chí 0.5 điểm, vẫn cần người đánh giá.
-- `score = 0.0`: các tiêu chí tự động hiện rơi vào `kem` theo ngưỡng tạm thời.
-- `normalized_score = 0.0`: `score / evaluated_weight`.
+| Mục | Trọng số | Trạng thái | Điểm |
+| --- | ---: | --- | ---: |
+| 1. Chuẩn bị mẫu hàm | 0.5 | không đánh giá được (cần người) | — |
+| 2. Mài hạ thấp rìa cắn | 1.5 | kém (2.84 mm) | 0.00 |
+| 3. Mài mặt ngoài | 2.0 | kém (2.13 mm) | 0.00 |
+| 4. Mài mặt trong | 1.5 | kém (0.40 mm) | 0.00 |
+| 5. Mài mặt bên | 1.5 | trung bình | 0.75 |
+| 6. Đường hoàn tất | 2.0 | tốt | 2.00 |
+| 7. Bề mặt cừi răng | 1.0 | tốt | 1.00 |
+| **Tổng** | **10.0** | | **3.75 / 10.0 (37.5%)** |
 
-Điểm `0.0` không có nghĩa là ca mài chắc chắn kém về lâm sàng. Nó có nghĩa là, với ROI/trục/ngưỡng hiện tại, feature tính ra không nằm trong khoảng `tot` hoặc `trung_binh`.
+- `score`: tổng điểm tự động.
+- `evaluated_weight`: điểm tối đa của các mục chấm tự động (9.5).
+- `manual_weight`: điểm của mục còn phải chấm tay (0.5).
+- `normalized_score`: `score / evaluated_weight`.
+- `percent`: `score / total_weight`, tức điểm cuối cùng trên thang 10.
+- `verdict`: `truot` nếu có bất kỳ mục nào `truot`; ngược lại `tot` khi đạt ≥ 90% điểm tự động, `trung_binh` khi ≥ 60%, còn lại `kem`.
 
 ### Cách đọc report này trong research
 
-1. Kiểm tra `registration.rmse_mm`: nếu lớn, hãy sửa căn chỉnh trước khi tin vào metric.
-2. Mở A/B trong Meshmixer hoặc MeshLab và đối chiếu `roi.center_mm`: đảm bảo ROI nằm đúng răng cần đo.
-3. Đối chiếu `axes`: thử đổi `--labial-axis` nếu mặt labial/lingual bị hoán đổi.
-4. Nhờ bác sĩ xác nhận ngưỡng reduction, taper và định nghĩa finish line.
+1. Kiểm tra `registration.rmse_mm`: nếu lớn, sửa căn chỉnh trước khi tin vào metric.
+2. Kiểm tra `axes`: đổi `--incisal-axis` nếu mặt `incisal`/`lingual` bị hoán đổi.
+3. Mở A/B trong Meshmixer hoặc MeshLab, so `roi.center_mm`, `finish_line.ring_center_mm` và `ring_radius_mm` với vị trí đường hoàn tất thật.
+4. Nhờ bác sĩ xác nhận ngưỡng reduction, taper và định nghĩa bề rộng đường hoàn tất.
 5. Sau khi có vài chục ca được giảng viên chấm, thay rule engine bằng mô hình phân loại trên các feature trong `features`.
+
+## Known limitations
+
+Những chỗ chưa đủ tin cậy, cần biết trước khi dùng điểm số:
+
+- Mới có một ca (`R1-4`). Toàn bộ ngưỡng (`Tốt / Trung bình / Kém`) là tạm thời và chưa hiệu chuẩn với giảng viên.
+- Hai file STL là scan mẫu thạch cao, có sai lệch hệ thống giữa A và B. Ngưỡng `0.3 mm` cho "đã mài" vì thế có thể cắt lẹm hoặc lấn sang vùng chưa mài; hãy thử `--prepared-threshold-mm` khác nhau và xem `continuity` thay đổi ra sao.
+- Taper đang fit bằng mặt phẳng, nên bị loại khi thành cong (residual > 0.25 mm). Cần thay bằng fit trụ/đường sinh để chấm được mục 3-5 đầy đủ.
+- Mục 2 (`mài hở so với răng đối diện`) và mục 5 (`còn tiếp xúc răng kế`) cần scan hàm đối diện và nhãn răng kế, hiện chưa có.
+- Mục 6 với ca này cho `tot` (kín 96%, rộng 1.09 mm) nhưng vòng được dò tự động trên mesh B; cần một người đối chiếu `ring_center_mm` trên phần mềm 3D trước khi tin.
+- Mục 1 (`chuẩn bị mẫu hàm`) vẫn phải chấm tay, chiếm 0.5 điểm.

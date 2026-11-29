@@ -9,7 +9,6 @@ from dental_standards.geometry import (
     auto_roi,
     build_axes,
     classify_surfaces,
-    finish_line_summary,
     icp,
     kabsch,
     taper_summary,
@@ -141,22 +140,3 @@ def test_auto_roi_selects_prepared_region():
     assert cluster_size == 40
     assert np.linalg.norm(center - np.array([4.0, 0.0, 0.0])) < 0.5
     assert mask[-1] in mask
-
-
-def test_finish_line_summary_returns_proxy_metrics():
-    axes = build_axes(np.array([0.0, 0.0, 1.0]), np.array([0.0, 1.0, 0.0]))
-    angles = np.linspace(0, 2 * np.pi, 72, endpoint=False)
-    points = np.column_stack((2.0 * np.cos(angles), 2.0 * np.sin(angles), np.zeros(72)))
-    normals = np.column_stack((np.cos(angles), np.sin(angles), np.zeros(72)))
-    distances = np.zeros(72)
-    distances[::2] = 1.0
-    summary = finish_line_summary(
-        points=points,
-        normals=normals,
-        distances=distances,
-        center=np.zeros(3),
-        axes=axes,
-        threshold_mm=0.5,
-    )
-    assert summary["continuity"] == 1.0
-    assert summary["boundary_points"] > 0
