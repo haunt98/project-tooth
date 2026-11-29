@@ -1,0 +1,176 @@
+{
+  "inputs": {
+    "before": "data/R1-4, B_UpperJaw.stl",
+    "after": "data/R1-4, A_UpperJaw.stl"
+  },
+  "registration": {
+    "method": "centroid+icp",
+    "rotation": [
+      [
+        0.99979794038284,
+        0.02008840473068173,
+        0.0007310277735874914
+      ],
+      [
+        -0.020101624050391904,
+        0.9992337419192576,
+        0.03358353347365135
+      ],
+      [
+        -5.58280049436311e-05,
+        -0.03359144244320972,
+        0.9994356466915799
+      ]
+    ],
+    "translation_mm": [
+      -2.126016391181224,
+      2.6132284703746236,
+      0.5011879266175782
+    ],
+    "iterations": 25,
+    "rmse_mm": 0.13386803772395556,
+    "source_points": 20000,
+    "target_points": 120000
+  },
+  "roi": {
+    "method": "auto:anterior",
+    "center_mm": [
+      -5.251671889035627,
+      -29.69853459622033,
+      4.58604222171551
+    ],
+    "radius_mm": 3.5,
+    "faces": 3941,
+    "prepared_cluster_faces": 13025
+  },
+  "axes": {
+    "incisal": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "labial": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "mesial": [
+      -1.0,
+      0.0,
+      0.0
+    ]
+  },
+  "features": {
+    "reduction": {
+      "incisal": {
+        "count": 53,
+        "median_mm": 2.8674899501614606,
+        "p75_mm": 3.015920375658185,
+        "p95_mm": 3.142795025484545
+      },
+      "labial": {
+        "count": 1146,
+        "median_mm": 2.1197223645648733,
+        "p75_mm": 2.682265575639627,
+        "p95_mm": 2.949686429107397
+      },
+      "lingual": {
+        "count": 1063,
+        "median_mm": 0.24328921066881762,
+        "p75_mm": 0.3489285026667276,
+        "p95_mm": 0.6080511540841511
+      },
+      "mesial": {
+        "count": 668,
+        "median_mm": 1.2663409122114997,
+        "p75_mm": 1.6236396959756103,
+        "p95_mm": 2.0389720637545334
+      },
+      "distal": {
+        "count": 1011,
+        "median_mm": 1.6701257697084764,
+        "p75_mm": 2.0362234334444245,
+        "p95_mm": 2.3788463012991268
+      }
+    },
+    "taper": {
+      "lingual_taper_deg": 30.03177494163215,
+      "lingual_points": 3575,
+      "mesial_taper_deg": 2.018952503115165,
+      "mesial_points": 2879,
+      "distal_taper_deg": 19.60975892484894,
+      "distal_points": 4107,
+      "mesial_distal_convergence_deg": 21.628711427964106
+    },
+    "finish_line": {
+      "continuity": 0.4,
+      "width_mm": 0.6837063177742446,
+      "sharpness_deg": 3.749606204289812,
+      "boundary_points": 279
+    }
+  },
+  "scoring": {
+    "criteria": [
+      {
+        "key": "model_setup",
+        "label": "Chuan bi mau ham",
+        "weight": 0.5,
+        "status": "khong_danh_gia_duoc",
+        "value": "manual",
+        "reason": "Requires visual check of plaster cleanup, contact points and gingival margins."
+      },
+      {
+        "key": "incisal_reduction",
+        "label": "Mai ha thap ria can",
+        "weight": 1.5,
+        "status": "kem",
+        "value": "2.87 mm",
+        "reason": "Target 2.0 mm; good (1.75, 2.25), average (1.5, 2.5)."
+      },
+      {
+        "key": "labial_surface",
+        "label": "Mai mat ngoai",
+        "weight": 2.0,
+        "status": "kem",
+        "value": "reduction=2.1197223645648733, taper=None",
+        "reason": "Worst grade of labial reduction and labial taper."
+      },
+      {
+        "key": "lingual_surface",
+        "label": "Mai mat trong",
+        "weight": 1.5,
+        "status": "kem",
+        "value": "reduction=0.24328921066881762, taper=30.03177494163215",
+        "reason": "Worst grade of lingual reduction and lingual taper."
+      },
+      {
+        "key": "proximal_surface",
+        "label": "Mai mot ben",
+        "weight": 1.5,
+        "status": "kem",
+        "value": "mesial=(1.2663409122114997, 2.018952503115165), distal=(1.6701257697084764, 19.60975892484894)",
+        "reason": "Worst grade of mesial and distal reduction and taper."
+      },
+      {
+        "key": "finish_line",
+        "label": "Duong hoan tat",
+        "weight": 2.0,
+        "status": "kem",
+        "value": "continuity=0.4, width=0.6837063177742446",
+        "reason": "Proxy metrics; confirm definition of finish-line width with a prosthodontist."
+      },
+      {
+        "key": "prepared_surface",
+        "label": "Be mat cui rang",
+        "weight": 0.5,
+        "status": "khong_danh_gia_duoc",
+        "value": "manual",
+        "reason": "Surface smoothness and rounded line angles need expert visual confirmation."
+      }
+    ],
+    "score": 0.0,
+    "evaluated_weight": 8.5,
+    "total_weight": 9.5,
+    "normalized_score": 0.0
+  }
+}

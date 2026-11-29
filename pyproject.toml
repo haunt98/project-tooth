@@ -1,0 +1,38 @@
+[project]
+name = "dental-standards"
+version = "0.1.0"
+description = "Geometry-based analysis of dental crown preparation against a 3D checklist"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+]
+
+[project.scripts]
+dental-standards = "dental_standards.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dental_standards"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.9",
+    "ty>=0.0.1a20",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["I", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["dental_standards"]
+
+[tool.ty.src]
+include = ["src/**/*.py"]
