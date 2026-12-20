@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chấm điểm cùi răng</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --good: #15803d;
+    --good-bg: #dcfce7;
+    --fair: #0f766e;
+    --fair-bg: #ccfbf1;
+    --avg: #b45309;
+    --avg-bg: #fef3c7;
+    --bad: #b91c1c;
+    --bad-bg: #fee2e2;
+    --na: #4b5563;
+    --na-bg: #e5e7eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 60px; }
+  header h1 { margin: 0 0 6px; font-size: 26px; }
+  header p { margin: 0; color: var(--muted); }
+  .card {
+    background: var(--card);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 8px 24px rgba(15, 23, 42, .05);
+    padding: 20px;
+    margin: 18px 0;
+  }
+  .card h2 { margin: 0 0 14px; font-size: 18px; }
+  .segmented { display: inline-flex; background: #eef1f6; border-radius: 10px; padding: 4px; gap: 4px; }
+  .segmented button {
+    border: 0; background: transparent; padding: 8px 14px; border-radius: 8px;
+    font-size: 14px; cursor: pointer; color: var(--muted);
+  }
+  .segmented button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(15, 23, 42, .1); }
+  .panel { margin-top: 16px; }
+  .panel[hidden] { display: none; }
+  label.field { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  select, input[type="text"], input[type="number"] {
+    width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px;
+    font: inherit; background: #fff; color: var(--ink);
+  }
+  .case-row { display: flex; gap: 14px; align-items: end; flex-wrap: wrap; }
+  .case-row > div { flex: 1 1 240px; }
+  .case-info { font-size: 13px; color: var(--muted); margin-top: 10px; word-break: break-all; }
+  .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 720px) { .upload-grid { grid-template-columns: 1fr; } }
+  .file-box {
+    border: 1.5px dashed #c7d2fe; border-radius: 12px; padding: 16px; background: #f8faff;
+    cursor: pointer; display: block;
+  }
+  .file-box:hover { background: #f1f5ff; }
+  .file-box input { display: none; }
+  .file-box strong { display: block; margin-bottom: 4px; }
+  .file-box span { font-size: 13px; color: var(--muted); word-break: break-all; }
+  details.advanced { margin-top: 16px; }
+  details.advanced summary { cursor: pointer; color: var(--primary); font-size: 14px; }
+  .options-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 12px; }
+  .actions { display: flex; gap: 10px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
+  .btn {
+    border: 0; border-radius: 10px; padding: 10px 16px; font: inherit; font-weight: 600;
+    cursor: pointer; background: var(--primary); color: #fff;
+  }
+  .btn:hover { background: var(--primary-dark); }
+  .btn:disabled { opacity: .6; cursor: default; }
+  .btn.secondary { background: #e8edf7; color: var(--ink); }
+  .btn.secondary:hover { background: #dde5f3; }
+  .status { font-size: 13px; color: var(--muted); }
+  .status.error { color: var(--bad); }
+  .spinner {
+    display: inline-block; width: 13px; height: 13px; margin-left: 8px; vertical-align: -2px;
+    border: 2px solid #cbd5e1; border-top-color: var(--primary); border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .summary-top { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .score-big { font-size: 40px; font-weight: 700; line-height: 1.1; }
+  .score-sub { color: var(--muted); font-size: 14px; }
+  .badge {
+    display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge.tot { color: var(--good); background: var(--good-bg); }
+  .badge.kha { color: var(--fair); background: var(--fair-bg); }
+  .badge.trung_binh { color: var(--avg); background: var(--avg-bg); }
+  .badge.khong_dat { color: var(--bad); background: var(--bad-bg); }
+  .badge.khong_danh_gia_duoc { color: var(--na); background: var(--na-bg); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .chip { background: #f1f5f9; border-radius: 8px; padding: 5px 9px; font-size: 12.5px; color: #334155; }
+  .chips-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+  .criterion { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: #fff; }
+  .crit-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .crit-head h3 { margin: 0; font-size: 15.5px; }
+  .crit-points { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+  .deductions { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+  .deductions > li { background: #fff7f7; border-left: 3px solid var(--bad); border-radius: 8px; padding: 8px 10px; font-size: 13.5px; }
+  .deductions .minus { font-weight: 700; color: var(--bad); margin-right: 4px; }
+  .deductions ul { margin: 6px 0 0; padding-left: 18px; color: #374151; }
+  .notes { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+  .evidence { margin-top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .evidence span { background: #f8fafc; border: 1px solid var(--line); border-radius: 7px; padding: 3px 8px; font-size: 12px; color: #475569; }
+  .advice-list { display: grid; gap: 12px; }
+  .advice-item { border-radius: 11px; padding: 12px 14px; border-left: 4px solid var(--primary); background: #f8fafc; }
+  .advice-item.warning { border-left-color: var(--avg); background: #fffbeb; }
+  .advice-item.error { border-left-color: var(--bad); background: #fef2f2; }
+  .advice-item.info { border-left-color: var(--primary); background: #eff6ff; }
+  .advice-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+  .advice-head .sev { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .advice-item p { margin: 0; font-size: 14px; }
+  .advice-crit { display: inline-block; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 14px; margin: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; table-layout: fixed; }
+  th, td {
+    padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left;
+    overflow-wrap: anywhere; word-break: break-word; vertical-align: top;
+  }
+  th { color: var(--muted); font-weight: 600; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.kv td:first-child { width: 62%; }
+  .measure-grid > div { min-width: 0; }
+  details.measure { margin-top: 14px; }
+  details.measure summary { cursor: pointer; color: var(--primary); font-size: 14px; font-weight: 600; }
+  .measure-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 12px; }
+  .measure-grid h4 { margin: 0 0 6px; font-size: 13.5px; }
+  pre#raw-json { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 10px; overflow: auto; max-height: 420px; font-size: 12px; }
+  footer { color: var(--muted); font-size: 12.5px; margin-top: 22px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Chấm điểm cùi răng</h1>
+    <p>Nhập cặp STL (răng nguyên và răng đã mài) để xem điểm theo tiêu chí và lời khuyên luyện tập.</p>
+  </header>
+
+  <section class="card">
+    <div class="segmented" role="tablist" aria-label="Cách nhập dữ liệu">
+      <button type="button" id="mode-case" class="active">Chọn ca có sẵn</button>
+      <button type="button" id="mode-upload">Tải file STL lên</button>
+    </div>
+
+    <div class="panel" id="panel-case">
+      <div class="case-row">
+        <div>
+          <label class="field" for="case-select">Ca</label>
+          <select id="case-select"></select>
+        </div>
+      </div>
+      <p class="case-info" id="case-info"></p>
+    </div>
+
+    <div class="panel" id="panel-upload" hidden>
+      <div class="upload-grid">
+        <label class="file-box">
+          <strong>Răng nguyên (B)</strong>
+          <span id="name-before">Chưa chọn file .stl</span>
+          <input type="file" id="file-before" accept=".stl" />
+        </label>
+        <label class="file-box">
+          <strong>Răng đã mài (A)</strong>
+          <span id="name-after">Chưa chọn file .stl</span>
+          <input type="file" id="file-after" accept=".stl" />
+        </label>
+      </div>
+    </div>
+
+    <details class="advanced">
+      <summary>Tùy chọn nâng cao</summary>
+      <div class="options-grid">
+        <div>
+          <label class="field" for="opt-incisal">Trục rìa cắn</label>
+          <input type="text" id="opt-incisal" value="0,0,1" />
+        </div>
+        <div>
+          <label class="field" for="opt-labial">Trục mặt ngoài</label>
+          <input type="text" id="opt-labial" value="0,-1,0" />
+        </div>
+        <div>
+          <label class="field" for="opt-roi">Bán kính ROI (mm)</label>
+          <input type="number" id="opt-roi" value="3.5" step="0.1" />
+        </div>
+        <div>
+          <label class="field" for="opt-detail">Bán kính vùng chi tiết (mm)</label>
+          <input type="number" id="opt-detail" value="6.0" step="0.1" />
+        </div>
+        <div>
+          <label class="field" for="opt-threshold">Ngưỡng đã mài (mm)</label>
+          <input type="number" id="opt-threshold" value="0.3" step="0.05" />
+        </div>
+      </div>
+    </details>
+
+    <div class="actions">
+      <button type="button" class="btn" id="btn-run">Chấm điểm</button>
+      <span class="status" id="status"></span>
+    </div>
+  </section>
+
+  <section id="result" hidden>
+    <section class="card" id="summary"></section>
+    <section class="card">
+      <h2>Kết quả theo tiêu chí</h2>
+      <div class="chips-grid" id="criteria"></div>
+    </section>
+    <section class="card">
+      <h2>Lời khuyên</h2>
+      <div class="advice-list" id="advice"></div>
+    </section>
+    <section class="card">
+      <h2>Số đo chi tiết</h2>
+      <div id="measurements"></div>
+    </section>
+  </section>
+
+  <footer>
+    Kết quả được chấm tự động từ dữ liệu 3D; các ngưỡng đang là tạm thời và chưa hiệu chuẩn với giảng viên.
+  </footer>
+</div>
+
+<script>
+const SURFACE_LABELS = {
+  incisal: "Rìa cắn",
+  labial: "Mặt ngoài",
+  lingual: "Mặt trong",
+  mesial: "Mặt gần",
+  distal: "Mặt xa",
+};
+const SEVERITY_LABELS = { info: "Gợi ý chung", warning: "Cần chú ý", error: "Cần sửa" };
+const EVIDENCE_LABELS = {
+  reduction_mm: "Độ giảm kích thước",
+  plane_angle_deg: "Góc giữa hai bình diện",
+  incisal_bevel_angle_deg: "Góc mặt vát rìa cắn",
+  incisal_bevel_tilt_labial: "Độ nghiêng ra ngoài",
+  sharpness_deg: "Độ sắc góc p95",
+  crease_fraction: "Tỉ lệ gờ / khấp",
+  points: "Số điểm dữ liệu",
+  roughness_um: "Độ nhám (µm)",
+  residual_p95_um: "Lệch cục bộ p95 (µm)",
+  finish_line_type: "Loại đường hoàn tất",
+  width_mm: "Bề rộng (mm)",
+  margin_above_gingiva_mm: "Đường hoàn tất trên nướu (mm)",
+  width_p25_mm: "Bề rộng p25 (mm)",
+  width_p75_mm: "Bề rộng p75 (mm)",
+  continuity: "Độ liên tục",
+  covered_bins: "Số cung có đường hoàn tất",
+  total_bins: "Tổng số cung",
+  fragments: "Số mảnh",
+  max_gap_mm: "Cung thiếu lớn nhất (mm)",
+  waviness_mm: "Độ gợn (mm)",
+  height_waviness_mm: "Gợn theo chiều cao (mm)",
+  radius_waviness_mm: "Gợn theo bán kính (mm)",
+  height_range_mm: "Chênh cao giữa các cung (mm)",
+  ring_radius_mm: "Bán kính vòng (mm)",
+  ring_center_mm: "Tâm vòng (mm)",
+  ring_length_mm: "Chu vi vòng (mm)",
+  prepared_threshold_mm: "Ngưỡng đã mài (mm)",
+  boundary_points: "Số điểm biên",
+  width_bins: "Số cung đo được bề rộng",
+  margin_band_axis_cos: "cos(normal · trục)",
+  surface_taper: "Góc thuôn từng thành",
+  ring: "Vòng đường hoàn tất",
+  sharpness_p99_deg: "Độ sắc góc p99 (°)",
+  method: "Phương pháp",
+  center_mm: "Tâm ROI (mm)",
+  radius_mm: "Bán kính ROI (mm)",
+  detail_radius_mm: "Bán kính vùng chi tiết (mm)",
+  prepared_points: "Số điểm đã mài",
+  prepared_cluster_points: "Số điểm cụm mài",
+};
+const state = { mode: "case", cases: [], beforeFile: null, afterFile: null, busy: false };
+
+const els = {
+  modeCase: document.getElementById("mode-case"),
+  modeUpload: document.getElementById("mode-upload"),
+  panelCase: document.getElementById("panel-case"),
+  panelUpload: document.getElementById("panel-upload"),
+  caseSelect: document.getElementById("case-select"),
+  caseInfo: document.getElementById("case-info"),
+  fileBefore: document.getElementById("file-before"),
+  fileAfter: document.getElementById("file-after"),
+  nameBefore: document.getElementById("name-before"),
+  nameAfter: document.getElementById("name-after"),
+  optIncisal: document.getElementById("opt-incisal"),
+  optLabial: document.getElementById("opt-labial"),
+  optRoi: document.getElementById("opt-roi"),
+  optDetail: document.getElementById("opt-detail"),
+  optThreshold: document.getElementById("opt-threshold"),
+  btnRun: document.getElementById("btn-run"),
+  status: document.getElementById("status"),
+  result: document.getElementById("result"),
+  summary: document.getElementById("summary"),
+  criteria: document.getElementById("criteria"),
+  advice: document.getElementById("advice"),
+  measurements: document.getElementById("measurements"),
+};
+
+function esc(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function fmt(value) {
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "number") {
+    if (Number.isInteger(value)) return String(value);
+    return Math.abs(value) >= 100 ? value.toFixed(1) : value.toFixed(2);
+  }
+  return String(value);
+}
+
+function setStatus(message, isError = false, busy = false) {
+  els.status.textContent = message;
+  els.status.classList.toggle("error", Boolean(isError));
+  if (busy) {
+    const spinner = document.createElement("span");
+    spinner.className = "spinner";
+    els.status.appendChild(spinner);
+  }
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  els.modeCase.classList.toggle("active", mode === "case");
+  els.modeUpload.classList.toggle("active", mode === "upload");
+  els.panelCase.hidden = mode !== "case";
+  els.panelUpload.hidden = mode !== "upload";
+}
+
+async function loadCases() {
+  try {
+    const response = await fetch("/api/cases");
+    const data = await response.json();
+    state.cases = data.cases || [];
+    els.caseSelect.innerHTML = "";
+    if (!state.cases.length) {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "Không có ca nào trong stl/ hoặc data/";
+      els.caseSelect.appendChild(option);
+      return;
+    }
+    for (const item of state.cases) {
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = item.id;
+      els.caseSelect.appendChild(option);
+    }
+    renderCaseInfo();
+  } catch (error) {
+    setStatus("Không đọc được danh sách ca: " + error.message, true);
+  }
+}
+
+function renderCaseInfo() {
+  const item = state.cases.find((entry) => entry.id === els.caseSelect.value);
+  els.caseInfo.textContent = item
+    ? `Răng nguyên (B): ${item.before} · Răng đã mài (A): ${item.after}`
+    : "";
+}
+
+function readOptions() {
+  const options = {};
+  const textFields = [
+    ["optIncisal", "incisal_axis"],
+    ["optLabial", "labial_axis"],
+  ];
+  for (const [key, name] of textFields) {
+    const value = els[key].value.trim();
+    if (value) options[name] = value;
+  }
+  const numberFields = [
+    ["optRoi", "roi_radius_mm"],
+    ["optDetail", "detail_radius_mm"],
+    ["optThreshold", "prepared_threshold_mm"],
+  ];
+  for (const [key, name] of numberFields) {
+    const value = els[key].value.trim();
+    if (value !== "") options[name] = Number(value);
+  }
+  return options;
+}
+
+async function uploadFile(role, file, session) {
+  const params = new URLSearchParams({ role });
+  if (session) params.set("session", session);
+  const response = await fetch("/api/upload?" + params.toString(), {
+    method: "POST",
+    body: file,
+    headers: { "Content-Type": "application/octet-stream" },
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Tải file thất bại");
+  return data;
+}
+
+async function runAnalyze() {
+  if (state.busy) return;
+  state.busy = true;
+  els.btnRun.disabled = true;
+  try {
+    const options = readOptions();
+    let payload;
+    if (state.mode === "case") {
+      if (!els.caseSelect.value) throw new Error("Chưa có ca nào để chấm.");
+      payload = { case: els.caseSelect.value, options };
+      setStatus("Đang phân tích (khoảng 10 giây)...", false, true);
+    } else {
+      if (!state.beforeFile || !state.afterFile) {
+        throw new Error("Hãy chọn đủ 2 file STL (răng nguyên và răng đã mài).");
+      }
+      setStatus("Đang tải file lên...", false, true);
+      const first = await uploadFile("before", state.beforeFile, null);
+      const second = await uploadFile("after", state.afterFile, first.session);
+      payload = { session: second.session, options };
+      setStatus("Đang phân tích (khoảng 10 giây)...", false, true);
+    }
+    const response = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Phân tích thất bại");
+    renderReport(data);
+    setStatus("Xong.");
+  } catch (error) {
+    setStatus(error.message, true);
+  } finally {
+    state.busy = false;
+    els.btnRun.disabled = false;
+  }
+}
+
+function renderEvidence(evidence) {
+  const chips = [];
+  for (const [key, value] of Object.entries(evidence || {})) {
+    if (value === null || value === undefined) continue;
+    if (typeof value === "object" && !Array.isArray(value)) {
+      for (const [subKey, subValue] of Object.entries(value)) {
+        if (subValue === null || subValue === undefined) continue;
+        const label = SURFACE_LABELS[subKey] || subKey.replaceAll("_", " ");
+        chips.push(`${label}: ${fmt(subValue)}`);
+      }
+    } else {
+      const label = EVIDENCE_LABELS[key] || key.replaceAll("_", " ");
+      chips.push(`${label}: ${fmt(value)}`);
+    }
+  }
+  if (!chips.length) return "";
+  return `<div class="evidence">${chips.map((chip) => `<span>${esc(chip)}</span>`).join("")}</div>`;
+}
+
+function renderCriterion(criterion) {
+  const points = criterion.points === null ? "—" : fmt(criterion.points);
+  const deductions = (criterion.deductions || []).map((deduction) => {
+    const details = (deduction.details || []).map((detail) => `<li>${esc(detail)}</li>`).join("");
+    return `<li><span class="minus">−${esc(fmt(deduction.points))}</span>
+      <strong>${esc(deduction.title)}</strong>${details ? `<ul>${details}</ul>` : ""}</li>`;
+  }).join("");
+  const notes = (criterion.notes || []).map((note) => `<li>${esc(note)}</li>`).join("");
+  return `<article class="criterion">
+    <div class="crit-head">
+      <h3>${esc(criterion.label)}</h3>
+      <span class="badge ${esc(criterion.grade)}">${esc(criterion.grade_label)}</span>
+    </div>
+    <div class="crit-points">${points} / ${esc(fmt(criterion.max_points))} điểm</div>
+    ${deductions ? `<ul class="deductions">${deductions}</ul>` : ""}
+    ${notes ? `<ul class="notes">${notes}</ul>` : ""}
+    ${renderEvidence(criterion.evidence)}
+  </article>`;
+}
+
+function renderSummary(report) {
+  const rubric = report.rubric;
+  const rmse = report.registration && report.registration.rmse_mm;
+  const remaining = rubric.max_points - rubric.evaluated_max_points;
+  const parts = [
+    `<div class="summary-top">
+      <div class="score-big">${esc(fmt(rubric.score))} <span style="font-size:20px;color:#6b7280">/ ${esc(fmt(rubric.evaluated_max_points))}</span></div>
+      <div>
+        <span class="badge ${esc(rubric.grade)}">${esc(rubric.grade_label)}</span>
+        <div class="score-sub">${esc(fmt(rubric.percent))}% điểm đã chấm</div>
+      </div>
+    </div>`,
+  ];
+  const chips = [];
+  if (rmse !== undefined && rmse !== null) chips.push(`Sai số đăng ký B→A: ${fmt(rmse)} mm`);
+  if (report.inputs) {
+    chips.push(`Răng nguyên (B): ${report.inputs.before}`);
+    chips.push(`Răng đã mài (A): ${report.inputs.after}`);
+  }
+  if (remaining > 0) {
+    chips.push(`Còn ${fmt(remaining)}/${fmt(rubric.max_points)} điểm chưa chấm được do thiếu dữ liệu`);
+  }
+  let html = parts.join("");
+  if (chips.length) html += `<div class="chips">${chips.map((chip) => `<span class="chip">${esc(chip)}</span>`).join("")}</div>`;
+  els.summary.innerHTML = html;
+}
+
+function renderAdvice(advice) {
+  if (!advice || !advice.length) {
+    els.advice.innerHTML = '<p class="empty">Không có lời khuyên nào cho ca này.</p>';
+    return;
+  }
+  els.advice.innerHTML = advice.map((item) => `<article class="advice-item ${esc(item.severity)}">
+    <div class="advice-head">
+      <span class="sev">${esc(SEVERITY_LABELS[item.severity] || item.severity)}</span>
+      <strong>${esc(item.title)}</strong>
+    </div>
+    <p>${esc(item.message)}</p>
+    <span class="advice-crit">${esc(item.criterion_label)}</span>
+  </article>`).join("");
+}
+
+function formatArray(value) {
+  return "[" + value.map((item) => fmt(item)).join(", ") + "]";
+}
+
+function scalarRows(object, labels) {
+  const rows = [];
+  for (const [key, value] of Object.entries(object || {})) {
+    if (value === null || value === undefined) continue;
+    const label = labels[key] || key.replaceAll("_", " ");
+    if (Array.isArray(value)) {
+      rows.push(`<tr><td>${esc(label)}</td><td class="num">${esc(formatArray(value))}</td></tr>`);
+    } else if (typeof value === "object") {
+      rows.push(`<tr><td>${esc(label)}</td><td class="num">${esc(JSON.stringify(value))}</td></tr>`);
+    } else {
+      rows.push(`<tr><td>${esc(label)}</td><td class="num">${esc(fmt(value))}</td></tr>`);
+    }
+  }
+  return rows.join("");
+}
+
+function renderMeasurements(report) {
+  const features = report.features || {};
+  const blocks = [];
+  const reduction = features.reduction || {};
+  if (Object.keys(reduction).length) {
+    const rows = Object.entries(reduction).map(([surface, entry]) => `<tr>
+      <td>${esc(SURFACE_LABELS[surface] || surface)}</td>
+      <td class="num">${esc(fmt(entry.median_mm))}</td>
+      <td class="num">${esc(fmt(entry.count))}</td></tr>`).join("");
+    blocks.push(`<div><h4>Độ giảm kích thước (mm)</h4><table>
+      <tr><th>Mặt</th><th class="num">Trung vị</th><th class="num">Số điểm</th></tr>${rows}</table></div>`);
+  }
+  const taper = features.surface_taper || {};
+  if (Object.keys(taper).length) {
+    const rows = ["labial", "lingual", "mesial", "distal"]
+      .filter((surface) => taper[`${surface}_taper_deg`] !== undefined)
+      .map((surface) => `<tr>
+        <td>${esc(SURFACE_LABELS[surface] || surface)}</td>
+        <td class="num">${esc(fmt(taper[`${surface}_taper_deg`]))}°</td>
+        <td class="num">${esc(fmt(taper[`${surface}_taper_residual_mm`]))}</td>
+        <td class="num">${esc(fmt(taper[`${surface}_taper_spread_deg`]))}</td>
+        <td class="num">${esc(fmt(taper[`${surface}_taper_sectors`]))}</td></tr>`).join("");
+    blocks.push(`<div><h4>Góc thuôn từng thành</h4><table>
+      <tr><th>Mặt</th><th class="num">Góc</th><th class="num">Residual</th><th class="num">Spread</th><th class="num">Sectors</th></tr>${rows}</table></div>`);
+  }
+  const finish = features.finish_line || {};
+  if (Object.keys(finish).length) {
+    blocks.push(`<div><h4>Đường hoàn tất</h4><table class="kv">${scalarRows(finish, EVIDENCE_LABELS)}</table></div>`);
+  }
+  const surface = features.prepared_surface || {};
+  if (Object.keys(surface).length) {
+    blocks.push(`<div><h4>Bề mặt cừi răng</h4><table class="kv">${scalarRows(surface, EVIDENCE_LABELS)}</table></div>`);
+  }
+  const roi = report.roi || {};
+  if (Object.keys(roi).length) {
+    blocks.push(`<div><h4>Vùng phân tích</h4><table class="kv">${scalarRows(roi, EVIDENCE_LABELS)}</table></div>`);
+  }
+  els.measurements.innerHTML = `<div class="measure-grid">${blocks.join("")}</div>
+    <details class="measure"><summary>JSON đầy đủ</summary><pre id="raw-json"></pre></details>`;
+  document.getElementById("raw-json").textContent = JSON.stringify(report, null, 2);
+}
+
+function renderReport(report) {
+  els.result.hidden = false;
+  renderSummary(report);
+  els.criteria.innerHTML = (report.rubric.criteria || []).map(renderCriterion).join("");
+  renderAdvice(report.rubric.advice);
+  renderMeasurements(report);
+  els.result.scrollIntoView({ behavior: "smooth" });
+}
+
+els.modeCase.addEventListener("click", () => setMode("case"));
+els.modeUpload.addEventListener("click", () => setMode("upload"));
+els.caseSelect.addEventListener("change", renderCaseInfo);
+els.fileBefore.addEventListener("change", () => {
+  state.beforeFile = els.fileBefore.files[0] || null;
+  els.nameBefore.textContent = state.beforeFile ? state.beforeFile.name : "Chưa chọn file .stl";
+});
+els.fileAfter.addEventListener("change", () => {
+  state.afterFile = els.fileAfter.files[0] || null;
+  els.nameAfter.textContent = state.afterFile ? state.afterFile.name : "Chưa chọn file .stl";
+});
+els.btnRun.addEventListener("click", runAnalyze);
+
+loadCases();
+</script>
+</body>
+</html>

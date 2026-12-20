@@ -123,9 +123,11 @@
       "prepared_threshold_mm": 0.3,
       "boundary_points": 186,
       "width_bins": 59,
+      "finish_line_type": "chamfer",
       "width_mm": 1.0938122270468273,
       "width_p25_mm": 0.760030541100509,
-      "width_p75_mm": 2.2464439712559425
+      "width_p75_mm": 2.2464439712559425,
+      "margin_band_axis_cos": 0.6604641781182903
     },
     "prepared_surface": {
       "points": 5673.0,
@@ -134,6 +136,84 @@
       "crease_fraction": 0.0,
       "sharpness_deg": 6.444464412040004,
       "sharpness_p99_deg": 9.801043386042227
+    },
+    "surface_taper": {
+      "labial_taper_deg": 7.100252285976182,
+      "labial_taper_sectors": 6,
+      "labial_taper_residual_mm": 0.6283540546660249,
+      "labial_taper_spread_deg": 0.2472188436863707,
+      "lingual_taper_deg": -56.99033929337415,
+      "lingual_taper_sectors": 3,
+      "lingual_taper_residual_mm": 0.15296050031851438,
+      "lingual_taper_spread_deg": 10.188354039866738,
+      "mesial_taper_deg": -11.286287658516539,
+      "mesial_taper_sectors": 6,
+      "mesial_taper_residual_mm": 0.2656736383098852,
+      "mesial_taper_spread_deg": 30.2774952600168,
+      "distal_taper_deg": -11.557757090081248,
+      "distal_taper_sectors": 6,
+      "distal_taper_residual_mm": 0.2333069147890261,
+      "distal_taper_spread_deg": 22.67240491891467
+    },
+    "plane": {
+      "labial_axis_angle_deg": 77.81831288372244,
+      "labial_plane_angle_deg": 36.664511769790394,
+      "lingual_axis_angle_deg": 40.14541409835115,
+      "lingual_plane_angle_deg": 22.850292221024617,
+      "mesial_axis_angle_deg": 82.8214468366067,
+      "mesial_plane_angle_deg": 79.93115800968458,
+      "distal_axis_angle_deg": 79.17074210469838,
+      "distal_plane_angle_deg": 82.53085211303761,
+      "incisal_bevel_angle_deg": 11.76348766304007,
+      "incisal_bevel_tilt_labial": 0.19004050025686342,
+      "incisal_bevel_residual_mm": 0.01176766742574987,
+      "incisal_bevel_points": 22.0
+    },
+    "wall_halves": {
+      "labial_lower_mm": 2.6888637643200286,
+      "labial_upper_mm": 1.5409089616688647,
+      "lingual_lower_mm": 0.5517464579770529,
+      "lingual_upper_mm": 0.3609307706350199,
+      "mesial_lower_mm": 1.2470099079876156,
+      "mesial_upper_mm": 1.4191556600994666,
+      "distal_lower_mm": 1.3086801069319076,
+      "distal_upper_mm": 1.952436139115194
+    },
+    "adjacent": {
+      "status": "lesion",
+      "lesions": [
+        {
+          "type": "groove",
+          "severity": 2,
+          "side": "distal",
+          "area_mm2": 5.54,
+          "depth_median_mm": 0.4,
+          "depth_p90_mm": 0.54,
+          "depth_max_mm": 0.68,
+          "excess_p90_mm": 0.44,
+          "excess_max_mm": 0.58,
+          "details": "R\u0103ng k\u1ebf c\u1eadn ph\u00eda xa: di\u1ec7n t\u00edch 5.5 mm\u00b2, s\u00e2u p90 0.44 mm (t\u1ed1i \u0111a 0.58 mm) so v\u1edbi n\u1ec1n 0.09 mm"
+        },
+        {
+          "type": "groove",
+          "severity": 2,
+          "side": "mesial",
+          "area_mm2": 3.09,
+          "depth_median_mm": 0.46,
+          "depth_p90_mm": 0.64,
+          "depth_max_mm": 0.75,
+          "excess_p90_mm": 0.54,
+          "excess_max_mm": 0.66,
+          "details": "R\u0103ng k\u1ebf c\u1eadn ph\u00eda g\u1ea7n: di\u1ec7n t\u00edch 3.1 mm\u00b2, s\u00e2u p90 0.54 mm (t\u1ed1i \u0111a 0.66 mm) so v\u1edbi n\u1ec1n 0.09 mm"
+        }
+      ],
+      "baseline_mm": 0.095,
+      "neighbor_points": 37752,
+      "lesion_total_area_mm2": 8.63,
+      "measured_sides": {
+        "mesial": 18675,
+        "distal": 19077
+      }
     }
   },
   "scoring": {
@@ -191,23 +271,264 @@
         "points": 2.0,
         "value": "continuity=0.96, width=1.09 mm, waviness=0.21 mm, gap=0.21 mm",
         "reason": "Ring extraction around the insertion axis: continuity, chamfer width and waviness."
-      },
-      {
-        "key": "prepared_surface",
-        "label": "Be mat cui rang",
-        "weight": 1.0,
-        "status": "tot",
-        "points": 1.0,
-        "value": "roughness=9.8 um, residual_p95=19.4 um, crease=0.0000, sharpness=6.4 deg",
-        "reason": "Smoothness, ledge (khac) and line-angle roundness of the prepared stump."
       }
     ],
-    "score": 3.75,
-    "evaluated_weight": 9.5,
-    "total_weight": 10.0,
+    "score": 2.75,
+    "evaluated_weight": 8.5,
+    "total_weight": 9.0,
     "manual_weight": 0.5,
-    "normalized_score": 0.395,
-    "percent": 37.5,
+    "normalized_score": 0.324,
+    "percent": 30.6,
     "verdict": "kem"
+  },
+  "rubric": {
+    "criteria": [
+      {
+        "key": "shape_reduction",
+        "label": "H\u00ecnh th\u1ec3 v\u00e0 \u0111\u1ed9 m\u00e0i gi\u1ea3m k\u00edch th\u01b0\u1edbc",
+        "max_points": 4.0,
+        "points": 0.0,
+        "grade": "khong_dat",
+        "grade_label": "Kh\u00f4ng \u0111\u1ea1t",
+        "deductions": [
+          {
+            "rule": "reduction_amount",
+            "points": 3,
+            "title": "\u0110\u1ed9 gi\u1ea3m k\u00edch th\u01b0\u1edbc ngo\u00e0i kho\u1ea3ng chu\u1ea9n",
+            "details": [
+              "M\u1eb7t ngo\u00e0i: 2.13 mm \u2014 v\u01b0\u1ee3t chu\u1ea9n r\u1ea5t nhi\u1ec1u",
+              "M\u1eb7t trong: 0.40 mm \u2014 thi\u1ebfu r\u1ea5t nhi\u1ec1u so v\u1edbi kho\u1ea3ng chu\u1ea9n",
+              "M\u1eb7t xa: 1.75 mm \u2014 v\u01b0\u1ee3t nh\u1eb9 so v\u1edbi kho\u1ea3ng chu\u1ea9n",
+              "R\u00eca c\u1eafn: 2.84 mm \u2014 v\u01b0\u1ee3t chu\u1ea9n r\u1ea5t nhi\u1ec1u"
+            ]
+          },
+          {
+            "rule": "incisal_bevel",
+            "points": 2,
+            "title": "M\u1eb7t v\u00e1t r\u00eca c\u1eafn ch\u01b0a \u0111\u1ea1t",
+            "details": [
+              "R\u00eca c\u1eafn: kh\u00f4ng c\u00f3 m\u1eb7t v\u00e1t, g\u1ea7n nh\u01b0 vu\u00f4ng g\u00f3c v\u1edbi tr\u1ee5c r\u0103ng"
+            ]
+          }
+        ],
+        "notes": [
+          "M\u1eb7t trong m\u1ea5t g\u1edd b\u00ean v\u00e0 v\u00f9ng l\u1eb9m: ch\u01b0a c\u00f3 ph\u00e9p \u0111o ri\u00eang trong pipeline."
+        ],
+        "evidence": {
+          "reduction_mm": {
+            "labial": 2.132329090495388,
+            "lingual": 0.40364909804500176,
+            "mesial": 1.3976532816307654,
+            "distal": 1.752087949650886,
+            "incisal": 2.841934398002129
+          },
+          "plane_angle_deg": {
+            "labial": 36.664511769790394,
+            "lingual": 22.850292221024617
+          },
+          "incisal_bevel_angle_deg": 11.76348766304007,
+          "incisal_bevel_tilt_labial": 0.19004050025686342
+        }
+      },
+      {
+        "key": "taper",
+        "label": "\u0110\u1ed9 thu\u00f4n",
+        "max_points": 3.0,
+        "points": 3.0,
+        "grade": "tot",
+        "grade_label": "T\u1ed1t",
+        "deductions": [],
+        "notes": [
+          "M\u1eb7t trong: ch\u01b0a \u0111o tin c\u1eady g\u00f3c thu\u00f4n (sectors=3, residual=0.15296050031851438, spread=10.188354039866738).",
+          "M\u1eb7t g\u1ea7n: ch\u01b0a \u0111o tin c\u1eady g\u00f3c thu\u00f4n (sectors=6, residual=0.2656736383098852, spread=30.2774952600168).",
+          "M\u1eb7t xa: ch\u01b0a \u0111o tin c\u1eady g\u00f3c thu\u00f4n (sectors=6, residual=0.2333069147890261, spread=22.67240491891467).",
+          "Th\u00e0nh \u0111\u00e3 \u0111o \u0111\u01b0\u1ee3c: m\u1eb7t ngo\u00e0i."
+        ],
+        "evidence": {
+          "G\u00f3c thu\u00f4n (\u00b0)": {
+            "labial": 7.1,
+            "lingual": -57.0,
+            "mesial": -11.3,
+            "distal": -11.6
+          },
+          "\u0110\u1ed9 l\u1ec7ch so v\u1edbi \u0111\u01b0\u1eddng th\u1eb3ng (mm)": {
+            "labial": 0.63,
+            "lingual": 0.15,
+            "mesial": 0.27,
+            "distal": 0.23
+          },
+          "Ch\u00eanh gi\u1eefa c\u00e1c cung (\u00b0)": {
+            "labial": 0.25,
+            "lingual": 10.19,
+            "mesial": 30.28,
+            "distal": 22.67
+          },
+          "S\u1ed1 cung": {
+            "labial": 6,
+            "lingual": 3,
+            "mesial": 6,
+            "distal": 6
+          },
+          "B\u00e1n k\u00ednh v\u00f2ng (mm)": 2.374160705539123,
+          "\u0110\u1ed9 li\u00ean t\u1ee5c v\u00f2ng": 0.9583333333333334
+        }
+      },
+      {
+        "key": "transitions",
+        "label": "C\u00e1c g\u00f3c chuy\u1ec3n ti\u1ebfp",
+        "max_points": 3.0,
+        "points": 3.0,
+        "grade": "tot",
+        "grade_label": "T\u1ed1t",
+        "deductions": [],
+        "notes": [
+          "Ng\u01b0\u1ee1ng bo tr\u00f2n g\u00f3c l\u00e0 t\u1ea1m th\u1eddi; c\u1ea7n gi\u1ea3ng vi\u00ean x\u00e1c nh\u1eadn."
+        ],
+        "evidence": {
+          "sharpness_deg": 6.444464412040004,
+          "crease_fraction": 0.0,
+          "points": 5673.0
+        }
+      },
+      {
+        "key": "finish_line",
+        "label": "\u0110\u01b0\u1eddng ho\u00e0n t\u1ea5t",
+        "max_points": 4.0,
+        "points": 2.0,
+        "grade": "kha",
+        "grade_label": "Kh\u00e1",
+        "deductions": [
+          {
+            "rule": "finish_line_width",
+            "points": 2,
+            "title": "K\u00edch th\u01b0\u1edbc \u0111\u01b0\u1eddng ho\u00e0n t\u1ea5t",
+            "details": [
+              "B\u1ec1 r\u1ed9ng 1.09 mm v\u01b0\u1ee3t kho\u1ea3ng 0.3-0.8 mm (m\u1ee9c tr\u1eeb 2)"
+            ]
+          }
+        ],
+        "notes": [
+          "V\u1ecb tr\u00ed \u0111\u01b0\u1eddng ho\u00e0n t\u1ea5t so v\u1edbi n\u01b0\u1edbu: ch\u01b0a \u0111o \u0111\u01b0\u1ee3c t\u1eeb d\u1eef li\u1ec7u 3D \u2014 c\u1ea7n ng\u01b0\u1eddi ch\u1ea5m."
+        ],
+        "evidence": {
+          "finish_line_type": "chamfer",
+          "width_mm": 1.0938122270468273,
+          "margin_above_gingiva_mm": null,
+          "continuity": 0.9583333333333334,
+          "fragments": 1,
+          "max_gap_mm": 0.20718460641564634,
+          "waviness_mm": 0.20737857947366625,
+          "boundary_points": 186,
+          "margin_band_axis_cos": 0.6604641781182903
+        }
+      },
+      {
+        "key": "surface_smoothness",
+        "label": "\u0110\u1ed9 m\u1ecbn c\u1ee7a b\u1ec1 m\u1eb7t ph\u1ee5c h\u00ecnh",
+        "max_points": 3.0,
+        "points": 3.0,
+        "grade": "tot",
+        "grade_label": "T\u1ed1t",
+        "deductions": [],
+        "notes": [
+          "Kh\u00f4ng \u0111\u00e1nh gi\u00e1 c\u00e1c b\u1ea5t th\u01b0\u1eddng do nhi\u1ec5u qu\u00e9t; ng\u01b0\u1ee1ng \u0111\u1ed9 nh\u00e1m l\u00e0 t\u1ea1m th\u1eddi."
+        ],
+        "evidence": {
+          "roughness_um": 9.797128466030442,
+          "residual_p95_um": 19.404097280922137,
+          "points": 5673.0
+        }
+      },
+      {
+        "key": "adjacent_integrity",
+        "label": "\u0110\u1ed9 nguy\u00ean v\u1eb9n c\u1ee7a m\u00f4 r\u0103ng li\u1ec1n k\u1ec1",
+        "max_points": 3.0,
+        "points": 1.0,
+        "grade": "trung_binh",
+        "grade_label": "Trung b\u00ecnh",
+        "deductions": [
+          {
+            "rule": "adjacent_lesion",
+            "points": 2,
+            "title": "T\u1ed5n th\u01b0\u01a1ng m\u00f4 r\u0103ng li\u1ec1n k\u1ec1",
+            "details": [
+              "R\u00e3nh do m\u0169i khoan \u2014 m\u1ee9c tr\u1eeb 2: R\u0103ng k\u1ebf c\u1eadn ph\u00eda xa: di\u1ec7n t\u00edch 5.5 mm\u00b2, s\u00e2u p90 0.44 mm (t\u1ed1i \u0111a 0.58 mm) so v\u1edbi n\u1ec1n 0.09 mm",
+              "R\u00e3nh do m\u0169i khoan \u2014 m\u1ee9c tr\u1eeb 2: R\u0103ng k\u1ebf c\u1eadn ph\u00eda g\u1ea7n: di\u1ec7n t\u00edch 3.1 mm\u00b2, s\u00e2u p90 0.54 mm (t\u1ed1i \u0111a 0.66 mm) so v\u1edbi n\u1ec1n 0.09 mm"
+            ]
+          }
+        ],
+        "notes": [],
+        "evidence": {
+          "Tr\u1ea1ng th\u00e1i": "c\u00f3 t\u1ed5n th\u01b0\u01a1ng",
+          "S\u1ed1 t\u1ed5n th\u01b0\u01a1ng": 2,
+          "Di\u1ec7n t\u00edch t\u1ed5n th\u01b0\u01a1ng (mm\u00b2)": 8.63,
+          "N\u1ec1n nhi\u1ec5u (mm)": 0.095
+        }
+      }
+    ],
+    "score": 12.0,
+    "evaluated_max_points": 20.0,
+    "max_points": 20.0,
+    "percent": 60.0,
+    "grade": "trung_binh",
+    "grade_label": "Trung b\u00ecnh",
+    "advice": [
+      {
+        "criterion": "shape_reduction",
+        "criterion_label": "H\u00ecnh th\u1ec3 v\u00e0 \u0111\u1ed9 m\u00e0i gi\u1ea3m k\u00edch th\u01b0\u1edbc",
+        "severity": "info",
+        "title": "\u0110\u1ed9 gi\u1ea3m k\u00edch th\u01b0\u1edbc ngo\u00e0i kho\u1ea3ng chu\u1ea9n",
+        "message": "H\u00e3y m\u00e0i v\u00e0 ki\u1ec3m so\u00e1t kho\u1ea3ng c\u00e1ch m\u1ed9t c\u00e1ch ch\u1eadm r\u00e3i; trong qu\u00e1 tr\u00ecnh th\u1ef1c hi\u1ec7n, n\u00ean ki\u1ec3m tra l\u1eb7p l\u1ea1i b\u1eb1ng d\u1ea5u cao su \u0111\u1ec3 \u0111\u1ea3m b\u1ea3o \u0111\u1ed9 gi\u1ea3m k\u00edch th\u01b0\u1edbc ch\u00ednh x\u00e1c."
+      },
+      {
+        "criterion": "shape_reduction",
+        "criterion_label": "H\u00ecnh th\u1ec3 v\u00e0 \u0111\u1ed9 m\u00e0i gi\u1ea3m k\u00edch th\u01b0\u1edbc",
+        "severity": "error",
+        "title": "M\u1eb7t ngo\u00e0i \u2014 \u0111\u1ed9 gi\u1ea3m k\u00edch th\u01b0\u1edbc 2.13 mm",
+        "message": "B\u1ea1n \u0111\u00e3 m\u00e0i v\u01b0\u1ee3t m\u1ee9c chu\u1ea9n kh\u00e1 nhi\u1ec1u; h\u00e3y d\u1eebng l\u1ea1i r\u00e0 so\u00e1t l\u1ea1i thao t\u00e1c, gi\u1ea3m l\u1ef1c v\u00e0 ki\u1ec3m so\u00e1t kho\u1ea3ng c\u00e1ch ch\u1eb7t ch\u1ebd h\u01a1n \u1edf c\u00e1c l\u1ea7n sau."
+      },
+      {
+        "criterion": "shape_reduction",
+        "criterion_label": "H\u00ecnh th\u1ec3 v\u00e0 \u0111\u1ed9 m\u00e0i gi\u1ea3m k\u00edch th\u01b0\u1edbc",
+        "severity": "error",
+        "title": "M\u1eb7t trong \u2014 \u0111\u1ed9 gi\u1ea3m k\u00edch th\u01b0\u1edbc 0.40 mm",
+        "message": "\u0110\u1ed9 gi\u1ea3m k\u00edch th\u01b0\u1edbc hi\u1ec7n v\u1eabn c\u00f2n qu\u00e1 \u00edt so v\u1edbi chu\u1ea9n; b\u1ea1n c\u1ea7n m\u00e0i th\u00eam nhi\u1ec1u h\u01a1n v\u00e0 ki\u1ec3m tra th\u01b0\u1eddng xuy\u00ean \u0111\u1ec3 \u0111\u1ea1t \u0111\u00fang \u0111\u1ed9 s\u00e2u."
+      },
+      {
+        "criterion": "shape_reduction",
+        "criterion_label": "H\u00ecnh th\u1ec3 v\u00e0 \u0111\u1ed9 m\u00e0i gi\u1ea3m k\u00edch th\u01b0\u1edbc",
+        "severity": "warning",
+        "title": "M\u1eb7t xa \u2014 \u0111\u1ed9 gi\u1ea3m k\u00edch th\u01b0\u1edbc 1.75 mm",
+        "message": "B\u1ea1n s\u1eafp l\u00e0m \u0111\u00fang r\u1ed3i, nh\u01b0ng \u0111ang h\u01a1i qu\u00e1 tay, n\u00ean h\u00e3y ch\u00fa \u00fd ki\u1ec3m so\u00e1t \u1edf c\u00e1c l\u1ea7n sau"
+      },
+      {
+        "criterion": "shape_reduction",
+        "criterion_label": "H\u00ecnh th\u1ec3 v\u00e0 \u0111\u1ed9 m\u00e0i gi\u1ea3m k\u00edch th\u01b0\u1edbc",
+        "severity": "error",
+        "title": "R\u00eca c\u1eafn \u2014 \u0111\u1ed9 gi\u1ea3m k\u00edch th\u01b0\u1edbc 2.84 mm",
+        "message": "B\u1ea1n \u0111\u00e3 m\u00e0i v\u01b0\u1ee3t m\u1ee9c chu\u1ea9n kh\u00e1 nhi\u1ec1u; h\u00e3y d\u1eebng l\u1ea1i r\u00e0 so\u00e1t l\u1ea1i thao t\u00e1c, gi\u1ea3m l\u1ef1c v\u00e0 ki\u1ec3m so\u00e1t kho\u1ea3ng c\u00e1ch ch\u1eb7t ch\u1ebd h\u01a1n \u1edf c\u00e1c l\u1ea7n sau."
+      },
+      {
+        "criterion": "shape_reduction",
+        "criterion_label": "H\u00ecnh th\u1ec3 v\u00e0 \u0111\u1ed9 m\u00e0i gi\u1ea3m k\u00edch th\u01b0\u1edbc",
+        "severity": "error",
+        "title": "M\u1eb7t v\u00e1t r\u00eca c\u1eafn ch\u01b0a r\u00f5 (\u0111\u1ed9 gi\u1ea3m r\u00eca c\u1eafn 2.84 mm)",
+        "message": "M\u1eb7t v\u00e1t c\u1ee7a r\u00eca c\u1eafn ch\u01b0a r\u00f5, nh\u01b0ng \u0111\u1ed9 gi\u1ea3m k\u00edch th\u01b0\u1edbc m\u1eb7t c\u1eafn \u0111\u00e3 \u0111\u1ea1t ho\u1eb7c v\u01b0\u1ee3t ng\u01b0\u1ee1ng 2 mm n\u00ean kh\u00f4ng m\u00e0i th\u00eam n\u1eefa \u0111\u1ec3 tr\u00e1nh l\u00e0m y\u1ebfu m\u00f4 r\u0103ng. L\u1ea7n sau h\u00e3y x\u00e1c \u0111\u1ecbnh \u0111\u00fang h\u01b0\u1edbng v\u00e1t ngay t\u1eeb \u0111\u1ea7u, quan s\u00e1t gi\u1eefa c\u00e1c qu\u00e3ng ngh\u1ec9 v\u00e0 gi\u1eef m\u0169i khoan \u1ed5n \u0111\u1ecbnh theo tr\u1ee5c \u0111\u00e3 ch\u1ecdn."
+      },
+      {
+        "criterion": "finish_line",
+        "criterion_label": "\u0110\u01b0\u1eddng ho\u00e0n t\u1ea5t",
+        "severity": "error",
+        "title": "K\u00edch th\u01b0\u1edbc \u0111\u01b0\u1eddng ho\u00e0n t\u1ea5t (chamfer) \u2014 1.09 mm",
+        "message": "\u0110\u01b0\u1eddng ho\u00e0n t\u1ea5t ch\u01b0a \u0111\u00fang thi\u1ebft k\u1ebf chu\u1ea9n (chamfer/shoulder) v\u00e0 \u0111\u00e3 v\u01b0\u1ee3t ng\u01b0\u1ee1ng (chamfer > 0,8 mm ho\u1eb7c shoulder > 1,2 mm), h\u00e3y d\u1eebng m\u00e0i th\u00eam, r\u00fat kinh nghi\u1ec7m cho l\u1ea7n sau nh\u1edb ki\u1ec3m so\u00e1t l\u1ef1c, kh\u00f4ng t\u00ec m\u0169i khoan v\u00e0o th\u00e0nh \u0111\u1ec3 tr\u00e1nh l\u00e0m r\u1ed9ng \u0111\u01b0\u1eddng ho\u00e0n t\u1ea5t."
+      },
+      {
+        "criterion": "adjacent_integrity",
+        "criterion_label": "\u0110\u1ed9 nguy\u00ean v\u1eb9n c\u1ee7a m\u00f4 r\u0103ng li\u1ec1n k\u1ec1",
+        "severity": "error",
+        "title": "R\u00e3nh do m\u0169i khoan \u2014 m\u1ee9c tr\u1eeb 2",
+        "message": "R\u0103ng li\u1ec1n k\u1ec1 \u0111\u00e3 xu\u1ea5t hi\u1ec7n r\u00e3nh do ti\u1ebfp x\u00fac v\u1edbi d\u1ee5ng c\u1ee5 s\u1eeda so\u1ea1n, cho th\u1ea5y nguy c\u01a1 m\u1ea5t m\u00f4 r\u0103ng. B\u1ea1n c\u1ea7n d\u1eebng thao t\u00e1c t\u1ea1i v\u00f9ng n\u00e0y, \u0111\u00e1nh gi\u00e1 t\u1ed5n th\u01b0\u01a1ng v\u00e0 ch\u00fa \u00fd b\u1ea3o v\u1ec7 r\u0103ng k\u1ebf c\u1eadn t\u1ed1t h\u01a1n trong nh\u1eefng l\u1ea7n th\u1ef1c h\u00e0nh ti\u1ebfp theo."
+      }
+    ]
   }
 }

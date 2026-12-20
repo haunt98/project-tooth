@@ -23,6 +23,7 @@ class Surface(StrEnum):
 
 
 AXIAL_SURFACES = (Surface.LABIAL, Surface.LINGUAL, Surface.MESIAL, Surface.DISTAL)
+MARGIN_SHOULDER_COS = 0.85
 
 
 @dataclass(frozen=True)
@@ -559,13 +560,172 @@ def finish_line_ring(
         "prepared_threshold_mm": threshold,
         "boundary_points": int(boundary.size),
         "width_bins": len(widths),
+        "finish_line_type": "unknown",
     }
     if widths:
         width_values = np.asarray(widths)
         metrics["width_mm"] = float(np.median(width_values))
         metrics["width_p25_mm"] = float(np.quantile(width_values, 0.25))
         metrics["width_p75_mm"] = float(np.quantile(width_values, 0.75))
+        band = np.isfinite(geo) & (geo <= float(np.median(width_values)))
+        if int(band.sum()) >= 10:
+            normals = vertex_normals(vertices, faces)
+            band_cos = float(np.median(np.abs(normals[band] @ axes.incisal)))
+            metrics["margin_band_axis_cos"] = band_cos
+            metrics["finish_line_type"] = (
+                "shoulder" if band_cos >= MARGIN_SHOULDER_COS else "chamfer"
+            )
     return metrics
+
+
+def vertex_normals(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
+    v1 = vertices[faces[:, 0]]
+    v2 = vertices[faces[:, 1]]
+    v3 = vertices[faces[:, 2]]
+    crossed = np.cross(v2 - v1, v3 - v1)
+    corners = faces.ravel()
+    accumulated = np.column_stack(
+        [
+            np.bincount(
+                corners,
+                weights=np.repeat(crossed[:, axis], 3),
+                minlength=len(vertices),
+            )
+            for axis in range(3)
+        ]
+    )
+    lengths = np.linalg.norm(accumulated, axis=1, keepdims=True)
+    return np.divide(accumulated, lengths, out=np.zeros_like(accumulated), where=lengths > 0)
+
+
+def radial_taper_summary(
+    points: np.ndarray,
+    labels: np.ndarray,
+    origin: np.ndarray,
+    axes: ToothAxes,
+    sectors: int = 24,
+    min_points_per_sector: int = 20,
+    min_span_mm: float = 1.5,
+) -> dict[str, float | int]:
+    relative = points - origin
+    heights = relative @ axes.incisal
+    horizontal = relative - np.outer(heights, axes.incisal)
+    radius = np.linalg.norm(horizontal, axis=1)
+    angle = np.arctan2(horizontal @ axes.mesial, horizontal @ axes.labial)
+    bins = np.clip(
+        np.floor((angle + np.pi) / (2 * np.pi) * sectors).astype(np.int64), 0, sectors - 1
+    )
+    per_surface: dict[str, list[tuple[float, float]]] = {}
+    for sector in range(sectors):
+        selected = bins == sector
+        if int(selected.sum()) < min_points_per_sector:
+            continue
+        z = heights[selected]
+        if float(np.ptp(z)) < min_span_mm:
+            continue
+        r = radius[selected]
+        slope, intercept = np.polyfit(z, r, 1)
+        residual = float(np.median(np.abs(r - (slope * z + intercept))))
+        sector_labels = labels[selected]
+        counts = {
+            surface.value: int((sector_labels == surface.value).sum()) for surface in AXIAL_SURFACES
+        }
+        dominant = max(counts, key=lambda key: counts[key])
+        if counts[dominant] == 0:
+            continue
+        taper = float(np.degrees(np.arctan(-slope)))
+        per_surface.setdefault(dominant, []).append((taper, residual))
+    summary: dict[str, float | int] = {}
+    for surface in AXIAL_SURFACES:
+        entries = per_surface.get(surface.value, [])
+        if not entries:
+            continue
+        tapers = np.array([entry[0] for entry in entries])
+        residuals = np.array([entry[1] for entry in entries])
+        summary[f"{surface.value}_taper_deg"] = float(np.median(tapers))
+        summary[f"{surface.value}_taper_sectors"] = len(entries)
+        summary[f"{surface.value}_taper_residual_mm"] = float(np.median(residuals))
+        summary[f"{surface.value}_taper_spread_deg"] = float(
+            np.quantile(tapers, 0.75) - np.quantile(tapers, 0.25)
+        )
+    return summary
+
+
+def plane_summary(
+    points: np.ndarray,
+    labels: np.ndarray,
+    origin: np.ndarray,
+    axes: ToothAxes,
+    min_points: int = 30,
+    incisal_min_points: int = 15,
+) -> dict[str, float]:
+    heights = (points - origin) @ axes.incisal
+    summary: dict[str, float] = {}
+    for surface in AXIAL_SURFACES:
+        selected = labels == surface.value
+        if int(selected.sum()) < min_points:
+            continue
+        surface_points = points[selected]
+        _, whole_normal = fit_plane(surface_points)
+        if np.dot(whole_normal, axes.incisal) < 0:
+            whole_normal = -whole_normal
+        summary[f"{surface.value}_axis_angle_deg"] = float(
+            np.degrees(np.arccos(np.clip(np.dot(whole_normal, axes.incisal), -1.0, 1.0)))
+        )
+        if int(selected.sum()) < 2 * min_points:
+            continue
+        surface_heights = heights[selected]
+        median_height = float(np.median(surface_heights))
+        lower = surface_points[surface_heights <= median_height]
+        upper = surface_points[surface_heights > median_height]
+        if len(lower) < min_points or len(upper) < min_points:
+            continue
+        _, lower_normal = fit_plane(lower)
+        _, upper_normal = fit_plane(upper)
+        if np.dot(lower_normal, upper_normal) < 0:
+            upper_normal = -upper_normal
+        angle = float(np.degrees(np.arccos(np.clip(np.dot(lower_normal, upper_normal), -1.0, 1.0))))
+        summary[f"{surface.value}_plane_angle_deg"] = angle
+    incisal = labels == Surface.INCISAL.value
+    if int(incisal.sum()) >= incisal_min_points:
+        centroid, normal = fit_plane(points[incisal])
+        if np.dot(normal, axes.incisal) < 0:
+            normal = -normal
+        summary["incisal_bevel_angle_deg"] = float(
+            np.degrees(np.arccos(np.clip(np.dot(normal, axes.incisal), -1.0, 1.0)))
+        )
+        summary["incisal_bevel_tilt_labial"] = float(np.dot(normal, axes.labial))
+        summary["incisal_bevel_residual_mm"] = float(
+            np.median(np.abs((points[incisal] - centroid) @ normal))
+        )
+        summary["incisal_bevel_points"] = float(int(incisal.sum()))
+    return summary
+
+
+def wall_half_reduction_summary(
+    points: np.ndarray,
+    labels: np.ndarray,
+    distances: np.ndarray,
+    origin: np.ndarray,
+    axes: ToothAxes,
+    min_points: int = 20,
+) -> dict[str, float]:
+    heights = (points - origin) @ axes.incisal
+    summary: dict[str, float] = {}
+    for surface in Surface:
+        selected = labels == surface.value
+        if int(selected.sum()) < 2 * min_points:
+            continue
+        surface_heights = heights[selected]
+        median_height = float(np.median(surface_heights))
+        values = distances[selected]
+        lower = values[surface_heights <= median_height]
+        upper = values[surface_heights > median_height]
+        if lower.size < min_points or upper.size < min_points:
+            continue
+        summary[f"{surface.value}_lower_mm"] = float(np.median(lower))
+        summary[f"{surface.value}_upper_mm"] = float(np.median(upper))
+    return summary
 
 
 def prepared_surface_summary(
@@ -603,6 +763,159 @@ def prepared_surface_summary(
         "crease_fraction": float(np.mean(angles > crease_deg)),
         "sharpness_deg": float(np.quantile(angles, 0.95)),
         "sharpness_p99_deg": float(np.quantile(angles, 0.99)),
+    }
+
+
+def adjacent_tissue_summary(
+    vertices: np.ndarray,
+    faces: np.ndarray,
+    distances: np.ndarray,
+    center: np.ndarray,
+    axes: ToothAxes,
+    prepared_threshold_mm: float = 0.3,
+    neighbor_reach_mm: float = 6.0,
+    incisal_margin_mm: float = 2.0,
+    side_cos_min: float = 0.7,
+    min_area_mm2: float = 1.0,
+    min_component_points: int = 20,
+    min_neighbor_points: int = 200,
+    scratch_max_area_mm2: float = 2.0,
+    scratch_max_excess_mm: float = 0.35,
+    groove_max_area_mm2: float = 8.0,
+    groove_max_excess_mm: float = 0.8,
+    max_lesions: int = 6,
+) -> dict[str, Any]:
+    if len(vertices) == 0 or len(faces) == 0:
+        return {}
+    prepared = distances >= prepared_threshold_mm
+    prepared_idx = np.flatnonzero(prepared)
+    if prepared_idx.size < min_component_points:
+        return {}
+    edges = np.concatenate((faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]))
+    remap = np.full(len(vertices), -1, dtype=np.int64)
+    remap[prepared_idx] = np.arange(prepared_idx.size)
+    edge_a = remap[edges[:, 0]]
+    edge_b = remap[edges[:, 1]]
+    keep = (edge_a >= 0) & (edge_b >= 0)
+    graph = coo_matrix(
+        (np.ones(int(keep.sum())), (edge_a[keep], edge_b[keep])),
+        shape=(prepared_idx.size, prepared_idx.size),
+    ).tocsr()
+    _, labels = connected_components(graph, directed=False)
+    nearest_index = int(np.argmin(np.linalg.norm(vertices[prepared_idx] - center, axis=1)))
+    main_label = int(labels[remap[prepared_idx[nearest_index]]])
+    main_mask = np.zeros(len(vertices), dtype=bool)
+    main_mask[prepared_idx[labels == main_label]] = True
+    main_points = vertices[main_mask]
+    tooth_center = main_points.mean(axis=0)
+    relative = vertices - tooth_center
+    mesial_coord = relative @ axes.mesial
+    incisal_coord = relative @ axes.incisal
+    main_mesial = mesial_coord[main_mask]
+    main_incisal = incisal_coord[main_mask]
+    mesial_low = float(main_mesial.min())
+    mesial_high = float(main_mesial.max())
+    incisal_low = float(main_incisal.min()) - incisal_margin_mm
+    incisal_high = float(main_incisal.max()) + incisal_margin_mm
+    incisal_window = (incisal_coord >= incisal_low) & (incisal_coord <= incisal_high)
+    mesial_side = (mesial_coord > mesial_high) & (mesial_coord <= mesial_high + neighbor_reach_mm)
+    distal_side = (mesial_coord < mesial_low) & (mesial_coord >= mesial_low - neighbor_reach_mm)
+    neighbor_mask = (mesial_side | distal_side) & incisal_window & ~main_mask
+    neighbor_points = int(neighbor_mask.sum())
+    if neighbor_points < min_neighbor_points:
+        return {}
+
+    unprepared_neighbor = distances[neighbor_mask & ~prepared]
+    if unprepared_neighbor.size >= min_component_points:
+        baseline = float(np.median(unprepared_neighbor))
+    else:
+        baseline = float(np.median(distances[~prepared])) if (~prepared).any() else 0.0
+
+    candidate_mask = neighbor_mask & prepared
+    candidate_idx = np.flatnonzero(candidate_mask)
+    lesions: list[dict[str, Any]] = []
+    if candidate_idx.size >= min_component_points:
+        candidate_remap = np.full(len(vertices), -1, dtype=np.int64)
+        candidate_remap[candidate_idx] = np.arange(candidate_idx.size)
+        cand_a = candidate_remap[edges[:, 0]]
+        cand_b = candidate_remap[edges[:, 1]]
+        cand_keep = (cand_a >= 0) & (cand_b >= 0)
+        cand_graph = coo_matrix(
+            (np.ones(int(cand_keep.sum())), (cand_a[cand_keep], cand_b[cand_keep])),
+            shape=(candidate_idx.size, candidate_idx.size),
+        ).tocsr()
+        _, candidate_labels = connected_components(cand_graph, directed=False)
+        face_candidate = candidate_mask[faces].all(axis=1)
+        candidate_faces = faces[face_candidate]
+        if len(candidate_faces):
+            v1 = vertices[candidate_faces[:, 0]]
+            v2 = vertices[candidate_faces[:, 1]]
+            v3 = vertices[candidate_faces[:, 2]]
+            face_areas = 0.5 * np.linalg.norm(np.cross(v2 - v1, v3 - v1), axis=1)
+            face_labels = candidate_labels[candidate_remap[candidate_faces[:, 0]]]
+            component_count = int(candidate_labels.max()) + 1
+            areas = np.bincount(face_labels, weights=face_areas, minlength=component_count)
+        else:
+            component_count = int(candidate_labels.max()) + 1
+            areas = np.zeros(component_count, dtype=np.float64)
+        for component in range(component_count):
+            points = candidate_idx[candidate_labels == component]
+            if points.size < min_component_points:
+                continue
+            area = float(areas[component])
+            if area < min_area_mm2:
+                continue
+            centroid = vertices[points].mean(axis=0)
+            offset = centroid - tooth_center
+            distance_to_tooth = float(np.linalg.norm(offset))
+            if distance_to_tooth <= 0:
+                continue
+            along_mesial = float(offset @ axes.mesial)
+            if abs(along_mesial) / distance_to_tooth < side_cos_min:
+                continue
+            depth = distances[points]
+            depth_median = float(np.median(depth))
+            depth_p90 = float(np.quantile(depth, 0.9))
+            depth_max = float(depth.max())
+            excess_p90 = depth_p90 - baseline
+            excess_max = depth_max - baseline
+            if area < scratch_max_area_mm2 and excess_p90 < scratch_max_excess_mm:
+                severity, lesion_type = 1, "scratch"
+            elif area < groove_max_area_mm2 and excess_p90 < groove_max_excess_mm:
+                severity, lesion_type = 2, "groove"
+            else:
+                severity, lesion_type = 3, "defect"
+            side = "mesial" if along_mesial > 0 else "distal"
+            side_label = "Răng kế cận phía gần" if side == "mesial" else "Răng kế cận phía xa"
+            lesions.append(
+                {
+                    "type": lesion_type,
+                    "severity": severity,
+                    "side": side,
+                    "area_mm2": round(area, 2),
+                    "depth_median_mm": round(depth_median, 2),
+                    "depth_p90_mm": round(depth_p90, 2),
+                    "depth_max_mm": round(depth_max, 2),
+                    "excess_p90_mm": round(excess_p90, 2),
+                    "excess_max_mm": round(excess_max, 2),
+                    "details": (
+                        f"{side_label}: diện tích {area:.1f} mm², sâu p90 {excess_p90:.2f} mm "
+                        f"(tối đa {excess_max:.2f} mm) so với nền {baseline:.2f} mm"
+                    ),
+                }
+            )
+    lesions.sort(key=lambda item: (-item["severity"], -item["area_mm2"]))
+    lesions = lesions[:max_lesions]
+    return {
+        "status": "lesion" if lesions else "clear",
+        "lesions": lesions,
+        "baseline_mm": round(baseline, 3),
+        "neighbor_points": neighbor_points,
+        "lesion_total_area_mm2": round(sum(item["area_mm2"] for item in lesions), 2),
+        "measured_sides": {
+            "mesial": int((mesial_side & incisal_window).sum()),
+            "distal": int((distal_side & incisal_window).sum()),
+        },
     }
 
 

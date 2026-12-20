@@ -3,7 +3,6 @@ from __future__ import annotations
 from dental_standards.scoring import (
     Grade,
     finish_line_grade,
-    prepared_surface_grade,
     range_grade,
     score_features,
     taper_grade,
@@ -34,12 +33,6 @@ def good_features():
             "max_gap_mm": 0.0,
             "boundary_points": 400,
         },
-        "prepared_surface": {
-            "roughness_um": 20.0,
-            "residual_p95_um": 40.0,
-            "crease_fraction": 0.0,
-            "sharpness_deg": 8.0,
-        },
     }
 
 
@@ -64,12 +57,6 @@ def poor_features():
             "waviness_mm": 1.2,
             "max_gap_mm": 4.0,
             "boundary_points": 200,
-        },
-        "prepared_surface": {
-            "roughness_um": 240.0,
-            "residual_p95_um": 520.0,
-            "crease_fraction": 0.05,
-            "sharpness_deg": 55.0,
         },
     }
 
@@ -111,21 +98,6 @@ def test_finish_line_grade_grades_continuity_width_and_waviness():
     assert finish_line_grade(poor) == Grade.POOR
 
 
-def test_prepared_surface_grade_flags_ledges():
-    smooth = {
-        "roughness_um": 20.0,
-        "residual_p95_um": 40.0,
-        "crease_fraction": 0.0,
-        "sharpness_deg": 8.0,
-    }
-    ledge = dict(smooth, crease_fraction=0.05)
-    rough = dict(smooth, roughness_um=300.0)
-    assert prepared_surface_grade(smooth) == Grade.GOOD
-    assert prepared_surface_grade(ledge) == Grade.FAIL
-    assert prepared_surface_grade(rough) == Grade.POOR
-    assert prepared_surface_grade(None) == Grade.NOT_EVALUABLE
-
-
 def test_verdict_returns_fail_when_any_criterion_fails():
     criteria = [
         {"status": Grade.GOOD.value, "weight": 1.0, "points": 1.0},
@@ -149,31 +121,32 @@ def test_verdict_uses_weighted_ratio():
 
 def test_score_good_features():
     report = score_features(good_features())
-    assert report["score"] == 9.5
-    assert report["evaluated_weight"] == 9.5
-    assert report["total_weight"] == 10.0
+    assert report["score"] == 8.5
+    assert report["evaluated_weight"] == 8.5
+    assert report["total_weight"] == 9.0
     assert report["manual_weight"] == 0.5
     assert report["normalized_score"] == 1.0
-    assert report["percent"] == 95.0
+    assert report["percent"] == 94.4
     assert report["verdict"] == Grade.GOOD.value
     statuses = {criterion["key"]: criterion["status"] for criterion in report["criteria"]}
     assert statuses["labial_surface"] == Grade.GOOD.value
     assert statuses["finish_line"] == Grade.GOOD.value
-    assert statuses["prepared_surface"] == Grade.GOOD.value
     assert statuses["model_setup"] == Grade.NOT_EVALUABLE.value
+    assert "prepared_surface" not in statuses
 
 
 def test_score_poor_features():
     report = score_features(poor_features())
     assert report["score"] == 0.0
-    assert report["evaluated_weight"] == 9.5
+    assert report["evaluated_weight"] == 8.5
+    assert report["total_weight"] == 9.0
     assert report["normalized_score"] == 0.0
     assert report["percent"] == 0.0
     assert report["verdict"] == Grade.FAIL.value
     statuses = {criterion["key"]: criterion["status"] for criterion in report["criteria"]}
     assert statuses["incisal_reduction"] == Grade.POOR.value
     assert statuses["finish_line"] == Grade.FAIL.value
-    assert statuses["prepared_surface"] == Grade.FAIL.value
+    assert "prepared_surface" not in statuses
 
 
 def test_score_features_marks_unmeasured_items_not_evaluable():

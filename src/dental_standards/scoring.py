@@ -18,15 +18,6 @@ FINISH_LINE_FAIL_CONTINUITY = 0.5
 FINISH_LINE_GOOD_WAVINESS_MM = 0.35
 FINISH_LINE_AVERAGE_WAVINESS_MM = 0.8
 FINISH_LINE_MIN_BOUNDARY_POINTS = 30
-SURFACE_GOOD_ROUGHNESS_UM = 50.0
-SURFACE_AVERAGE_ROUGHNESS_UM = 120.0
-SURFACE_GOOD_CREASE_FRACTION = 0.002
-SURFACE_AVERAGE_CREASE_FRACTION = 0.01
-SURFACE_FAIL_CREASE_FRACTION = 0.02
-SURFACE_GOOD_SHARPNESS_DEG = 20.0
-SURFACE_AVERAGE_SHARPNESS_DEG = 35.0
-SURFACE_GOOD_RESIDUAL_UM = 120.0
-SURFACE_FAIL_RESIDUAL_UM = 400.0
 VERDICT_GOOD_RATIO = 0.9
 VERDICT_AVERAGE_RATIO = 0.6
 
@@ -113,37 +104,6 @@ def finish_line_grade(metrics: dict[str, Any] | None) -> Grade:
     return Grade.POOR
 
 
-def prepared_surface_grade(metrics: dict[str, Any] | None) -> Grade:
-    if not metrics:
-        return Grade.NOT_EVALUABLE
-    roughness = metrics.get("roughness_um")
-    crease_fraction = metrics.get("crease_fraction")
-    sharpness = metrics.get("sharpness_deg")
-    residual = metrics.get("residual_p95_um")
-    if roughness is None or crease_fraction is None or sharpness is None or residual is None:
-        return Grade.NOT_EVALUABLE
-    roughness = float(roughness)
-    crease_fraction = float(crease_fraction)
-    sharpness = float(sharpness)
-    residual = float(residual)
-    if crease_fraction > SURFACE_FAIL_CREASE_FRACTION or residual > SURFACE_FAIL_RESIDUAL_UM:
-        return Grade.FAIL
-    if (
-        roughness <= SURFACE_GOOD_ROUGHNESS_UM
-        and crease_fraction <= SURFACE_GOOD_CREASE_FRACTION
-        and sharpness <= SURFACE_GOOD_SHARPNESS_DEG
-        and residual <= SURFACE_GOOD_RESIDUAL_UM
-    ):
-        return Grade.GOOD
-    if (
-        roughness <= SURFACE_AVERAGE_ROUGHNESS_UM
-        and crease_fraction <= SURFACE_AVERAGE_CREASE_FRACTION
-        and sharpness <= SURFACE_AVERAGE_SHARPNESS_DEG
-    ):
-        return Grade.AVERAGE
-    return Grade.POOR
-
-
 def _median_or_none(feature: dict[str, Any] | None) -> float | None:
     if not feature:
         return None
@@ -186,7 +146,6 @@ def score_features(features: dict[str, Any]) -> dict[str, Any]:
     reduction = features.get("reduction", {})
     taper = features.get("taper", {})
     finish_line = features.get("finish_line", {})
-    prepared_surface = features.get("prepared_surface", {})
 
     incisal_reduction = _median_or_none(reduction.get("incisal"))
     labial_reduction = _median_or_none(reduction.get("labial"))
@@ -285,21 +244,6 @@ def score_features(features: dict[str, Any]) -> dict[str, Any]:
             f"gap={_format_mm(finish_line.get('max_gap_mm'))}"
         ),
         "Ring extraction around the insertion axis: continuity, chamfer width and waviness.",
-    )
-    add(
-        "prepared_surface",
-        "Be mat cui rang",
-        1.0,
-        prepared_surface_grade(prepared_surface),
-        "none"
-        if prepared_surface_grade(prepared_surface) == Grade.NOT_EVALUABLE
-        else (
-            f"roughness={float(prepared_surface.get('roughness_um', 0.0)):.1f} um, "
-            f"residual_p95={float(prepared_surface.get('residual_p95_um', 0.0)):.1f} um, "
-            f"crease={float(prepared_surface.get('crease_fraction', 0.0)):.4f}, "
-            f"sharpness={float(prepared_surface.get('sharpness_deg', 0.0)):.1f} deg"
-        ),
-        "Smoothness, ledge (khac) and line-angle roundness of the prepared stump.",
     )
 
     evaluated_criteria = [

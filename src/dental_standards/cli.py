@@ -11,6 +11,7 @@ from scipy.spatial import KDTree
 
 from .geometry import (
     ToothAxes,
+    adjacent_tissue_summary,
     auto_roi,
     build_axes,
     classify_surfaces,
@@ -18,10 +19,14 @@ from .geometry import (
     icp,
     nearest_distances,
     pca_initial_alignment,
+    plane_summary,
     prepared_surface_summary,
+    radial_taper_summary,
     reduction_summary,
     taper_summary,
+    wall_half_reduction_summary,
 )
+from .rubric import score_rubric
 from .scoring import score_features
 from .stl import IndexedMesh, Mesh, load_binary_stl, transform_mesh, weld_mesh
 
@@ -202,26 +207,55 @@ def analyze(args: argparse.Namespace) -> dict[str, Any]:
         surface_mesh.vertices, registered_before.centroids, target_sample_size=target_points
     )
 
+    finish_line_metrics = finish_line_ring(
+        vertices=finish_line_mesh.vertices,
+        faces=finish_line_mesh.faces,
+        distances=finish_line_distances,
+        axes=axes,
+        prepared_threshold_mm=args.prepared_threshold_mm,
+    )
+    ring_center = finish_line_metrics.get("ring_center_mm")
+    taper_origin = center if ring_center is None else np.asarray(ring_center, dtype=np.float64)
+    prepared_detail = finish_line_distances >= args.prepared_threshold_mm
+    detail_labels = classify_surfaces(
+        finish_line_mesh.vertices, finish_line_mesh.vertex_normals, taper_origin, axes
+    )
+    prepared_roi = before_roi_distances[prepared]
+    prepared_labels = labels[prepared]
+    prepared_points = before_roi[prepared]
+
     features = {
-        "reduction": reduction_summary(before_roi_distances[prepared], labels[prepared]),
+        "reduction": reduction_summary(prepared_roi, prepared_labels),
         "taper": taper_summary(
             after_roi_points[after_prepared], after_labels[after_prepared], center, axes
         ),
-        "finish_line": finish_line_ring(
-            vertices=finish_line_mesh.vertices,
-            faces=finish_line_mesh.faces,
-            distances=finish_line_distances,
-            axes=axes,
-            prepared_threshold_mm=args.prepared_threshold_mm,
-        ),
+        "finish_line": finish_line_metrics,
         "prepared_surface": prepared_surface_summary(
             points=surface_mesh.vertices,
             normals=surface_mesh.vertex_normals,
             distances=surface_distances,
             prepared_threshold_mm=args.prepared_threshold_mm,
         ),
+        "surface_taper": radial_taper_summary(
+            finish_line_mesh.vertices[prepared_detail],
+            detail_labels[prepared_detail],
+            taper_origin,
+            axes,
+        ),
+        "plane": plane_summary(prepared_points, prepared_labels, center, axes),
+        "wall_halves": wall_half_reduction_summary(
+            prepared_points, prepared_labels, prepared_roi, center, axes
+        ),
+        "adjacent": adjacent_tissue_summary(
+            before_mesh.vertices,
+            before_mesh.faces,
+            before_distances,
+            center,
+            axes,
+            args.prepared_threshold_mm,
+        ),
     }
-    return {
+    report = {
         "inputs": {
             "before": str(args.before),
             "after": str(args.after),
@@ -244,6 +278,8 @@ def analyze(args: argparse.Namespace) -> dict[str, Any]:
         "features": features,
         "scoring": score_features(features),
     }
+    report["rubric"] = score_rubric(report)
+    return report
 
 
 def format_score_table(scoring: dict[str, Any]) -> str:
@@ -266,20 +302,42 @@ def format_score_table(scoring: dict[str, Any]) -> str:
     return "\n".join([header, *rows, total])
 
 
+def format_rubric_table(rubric: dict[str, Any]) -> str:
+    rows = []
+    for index, criterion in enumerate(rubric["criteria"], start=1):
+        points = (
+            "-"
+            if criterion["points"] is None
+            else f"{float(criterion['points']):.1f}/{float(criterion['max_points']):.0f}"
+        )
+        rows.append(
+            f"{index:2d} {criterion['label']:<38.38s} {criterion['grade_label']:<22.22s} "
+            f"{points:>7s}"
+        )
+    header = f"{'':2s} {'tieu chi':<38.38s} {'xep loai':<22.22s} {'diem':>7s}"
+    return "\n".join([header, *rows])
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     report = analyze(args)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(to_jsonable(report), indent=2) + "\n")
     scoring = report["scoring"]
+    rubric = report["rubric"]
     print(f"report: {args.output}")
+    print(format_rubric_table(rubric))
+    print(
+        f"rubric: {rubric['score']} / {rubric['evaluated_max_points']} diem da cham "
+        f"(toi da {rubric['max_points']}), {rubric['percent']}%, xep loai {rubric['grade']}"
+    )
+    print()
     print(format_score_table(scoring))
     print(
-        f"score: {scoring['score']} / {scoring['total_weight']} "
+        f"checklist: {scoring['score']} / {scoring['total_weight']} "
         f"({scoring['percent']}%), auto-evaluated {scoring['evaluated_weight']}, "
-        f"manual {scoring['manual_weight']}"
+        f"manual {scoring['manual_weight']}, verdict {scoring['verdict']}"
     )
-    print(f"verdict: {scoring['verdict']}")
     return 0
 
 
