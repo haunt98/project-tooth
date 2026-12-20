@@ -97,6 +97,21 @@ uv run dental-standards \
   --output report.json
 ```
 
+### Chạy bằng Docker
+
+`Dockerfile` dựng sẵn web server (`dental-web`) trên `python:3.12-slim`, cài `uv`, cài dependency theo `uv.lock` bằng `uv sync --frozen --no-dev`, chạy bằng user không phải root, có `HEALTHCHECK` gọi `/health`, mặc định nghe `0.0.0.0:8000` trong container.
+
+```bash
+docker build -t dental-standards .
+# chỉ mở cổng ra localhost; upload STL vẫn dùng được
+docker run --rm -p 127.0.0.1:8000:8000 dental-standards
+# nếu muốn có sẵn các ca trong dropdown thì mount thêm thư mục STL
+docker run --rm -p 127.0.0.1:8000:8000 \
+  -v "$PWD/stl:/app/stl:ro" -v "$PWD/data:/app/data:ro" dental-standards
+```
+
+Một lượt phân tích tốn ~8 s CPU và ~870 MB RAM, nên khi chạy production nên đặt sau reverse proxy (Caddy/Nginx, `client_max_body_size` ≥ 320 MB, timeout ≥ 180 s), giới hạn bộ nhớ container (`--memory=2g`) và không publish cổng ra ngoài internet.
+
 ### Chương trình làm gì
 
 1. Đọc file STL nhị phân, không cần thư viện mesh bên ngoài.
