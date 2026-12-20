@@ -709,7 +709,7 @@ Report hiện tại:
 
 Những chỗ chưa đủ tin cậy, cần biết trước khi dùng điểm số:
 
-- Mới có một ca (`R1-4`). Toàn bộ ngưỡng (`Tốt / Trung bình / Kém`) là tạm thời và chưa hiệu chuẩn với giảng viên.
+- Mới có một ca (`R1-4`). Toàn bộ ngưỡng (`Tốt / Trung bình / Kém`) là tạm thời.
 - Hai file STL là scan mẫu thạch cao, có sai lệch hệ thống giữa A và B. Ngưỡng `0.3 mm` cho "đã mài" vì thế có thể cắt lẹm hoặc lấn sang vùng chưa mài; hãy thử `--prepared-threshold-mm` khác nhau và xem `continuity` thay đổi ra sao.
 - Taper đang fit bằng mặt phẳng, nên bị loại khi thành cong (residual > 0.25 mm). Cần thay bằng fit trụ/đường sinh để chấm được mục 3-5 đầy đủ.
 - Mục 2 (`mài hở so với răng đối diện`) và mục 5 (`còn tiếp xúc răng kế`) cần scan hàm đối diện và nhãn răng kế, hiện chưa có.
