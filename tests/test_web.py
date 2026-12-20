@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import base64
 import json
+import os
 import threading
+import time
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -157,6 +160,93 @@ def test_web_server_serves_page_cases_and_errors(tmp_path: Path):
             headers={"Content-Type": "application/json"},
         )
         assert status == 400
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_web_basic_auth_protects_endpoints(tmp_path: Path):
+    upload_root = tmp_path / "uploads"
+    upload_root.mkdir()
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", 0),
+        make_handler([], upload_root, auth=("demo", "secret")),
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    valid_header = "Basic " + base64.b64encode(b"demo:secret").decode("ascii")
+    wrong_header = "Basic " + base64.b64encode(b"demo:wrong").decode("ascii")
+    try:
+        with urllib.request.urlopen(base + "/health", timeout=10) as response:
+            assert response.status == 200
+
+        status, payload = request_json(base + "/api/cases", headers={"Authorization": valid_header})
+        assert status == 200
+        assert payload == {"cases": []}
+
+        status, payload = request_json(base + "/")
+        assert status == 401
+        assert payload == {"error": "Cần đăng nhập."}
+
+        status, payload = request_json(base + "/api/cases", headers={"Authorization": wrong_header})
+        assert status == 401
+
+        status, payload = request_json(base + "/api/cases", headers={"Authorization": "Bearer x"})
+        assert status == 401
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_web_rate_limit_rejects_excess_requests(tmp_path: Path):
+    upload_root = tmp_path / "uploads"
+    upload_root.mkdir()
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", 0),
+        make_handler([], upload_root, rate_limit_requests=2),
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        status, _ = request_json(base + "/api/cases")
+        assert status == 200
+        status, _ = request_json(base + "/api/cases")
+        assert status == 200
+        status, payload = request_json(base + "/api/cases")
+        assert status == 429
+        assert "Quá nhiều" in payload["error"]
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_web_upload_removes_stale_sessions(tmp_path: Path):
+    upload_root = tmp_path / "uploads"
+    upload_root.mkdir()
+    stale = upload_root / ("a" * 32)
+    stale.mkdir()
+    (stale / "before.stl").write_bytes(b"old")
+    old_time = time.time() - 31 * 60
+    stale.touch()
+    os.utime(stale, (old_time, old_time))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler([], upload_root))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        status, payload = request_json(
+            base + "/api/upload?role=before",
+            data=b"dummy",
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        assert status == 200
+        assert not stale.exists()
+        assert (upload_root / payload["session"] / "before.stl").read_bytes() == b"dummy"
     finally:
         server.shutdown()
         server.server_close()

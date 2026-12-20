@@ -67,11 +67,12 @@ docker run --rm -p 127.0.0.1:8000:8000 \
 uv run python -m dental_standards.web   # hoặc: uv run dental-web
 ```
 
-Mở `http://127.0.0.1:8000`. Tùy chọn: `--host`, `--port`, `--cases-dir` (lặp lại được; mặc định `stl/`, `data/`).
+Mở `http://127.0.0.1:8000`. Tùy chọn: `--host`, `--port`, `--cases-dir` (lặp lại được; mặc định `stl/`, `data/`), `--auth-user`, `--auth-password` (hoặc env `DENTAL_WEB_USER`, `DENTAL_WEB_PASSWORD`), `--rate-limit` (mặc định 60 yêu cầu/phút/IP), `--max-concurrent-analyses` (mặc định 2).
 
 - **Nhập**: chọn ca có sẵn (quét `stl/` + `data/`) hoặc tải 2 file STL lên (lưu tạm, xóa sau khi phân tích); có tùy chọn nâng cao trùng cờ CLI.
 - **Ra**: điểm tổng /20, 6 thẻ tiêu chí (lỗi bị trừ, số đo), lời khuyên, bảng số đo chi tiết, JSON đầy đủ.
-- **API**: `GET /health`, `GET /api/cases`, `POST /api/upload?role=before|after[&session=...]` (body = byte STL, trả `session`), `POST /api/analyze` với `{"case": "R1-4", "options": {...}}` hoặc `{"session": "...", "options": {...}}`. Lỗi: `{"error": "..."}` + HTTP 400/413/500.
+- **API**: `GET /health`, `GET /api/cases`, `POST /api/upload?role=before|after[&session=...]` (body = byte STL, trả `session`), `POST /api/analyze` với `{"case": "R1-4", "options": {...}}` hoặc `{"session": "...", "options": {...}}`. Lỗi: `{"error": "..."}` + HTTP 400/413/429/500.
+- **Bảo vệ**: khi đặt user/password, mọi đường dẫn trừ `GET /health` yêu cầu HTTP Basic Auth (`401` kèm `WWW-Authenticate`); giới hạn tần suất theo IP (`429` + `Retry-After`), giới hạn số lượt phân tích đồng thời (`429` + `Retry-After`), và tự xóa phiên upload bỏ dở quá 30 phút.
 
 ## Quy tắc chấm điểm
 
